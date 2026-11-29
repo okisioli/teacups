@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Core</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Platform-neutral helpers shared across .NET applications.</Description>
+    <PackageReleaseNotes>Introduce the Core package with reusable EventArgs&lt;T&gt; for typed event payloads.</PackageReleaseNotes>
+  </PropertyGroup>
+</Project>
