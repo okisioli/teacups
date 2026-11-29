@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.System;
+namespace Okisioli.Teacups.Core;
 
 /// <summary>Carries an item in an event notification.</summary>
 /// <typeparam name="T">The type of the item.</typeparam>
