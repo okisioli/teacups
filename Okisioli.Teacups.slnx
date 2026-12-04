@@ -6,6 +6,8 @@
     <Project Path="src/Okisioli.Teacups.Sharing/Okisioli.Teacups.Sharing.csproj" />
     <Project Path="src/Okisioli.Teacups.Store/Okisioli.Teacups.Store.csproj" />
     <Project Path="src/Okisioli.Teacups.Store.Maui/Okisioli.Teacups.Store.Maui.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media/Okisioli.Teacups.Media.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media.Abstractions/Okisioli.Teacups.Media.Abstractions.csproj" />
     <Project Path="src/Okisioli.Teacups.Media.Subs/Okisioli.Teacups.Media.Subs.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth.Supabase/Okisioli.Teacups.Auth.Supabase.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth/Okisioli.Teacups.Auth.csproj" />
