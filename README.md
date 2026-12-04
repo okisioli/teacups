@@ -12,6 +12,7 @@ A sibling repository, focused on helpers and controls for UI frameworks, can be 
 | --- | --- |
 | [Okisioli.Teacups.Auth](src/Okisioli.Teacups.Auth) | Provider-neutral authentication contracts. |
 | [Okisioli.Teacups.Auth.Cookies](src/Okisioli.Teacups.Auth.Cookies) | Cookie-based authentication for ASP.NET Core. |
+| [Okisioli.Teacups.Auth.GitHub](src/Okisioli.Teacups.Auth.GitHub) | GitHub OAuth and GitHub CLI authentication. |
 | [Okisioli.Teacups.Auth.Supabase](src/Okisioli.Teacups.Auth.Supabase) | Supabase authentication for .NET applications. |
 | [Okisioli.Teacups.Core](src/Okisioli.Teacups.Core) | Platform-neutral helpers for .NET applications. |
 | [Okisioli.Teacups.Media](src/Okisioli.Teacups.Media) | FFmpeg audio extraction and subtitle conversion, plus yt-dlp video downloads. |
