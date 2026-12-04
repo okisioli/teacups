@@ -15,6 +15,7 @@ A sibling repository, focused on helpers and controls for UI frameworks, can be 
 | [Okisioli.Teacups.Auth.Supabase](src/Okisioli.Teacups.Auth.Supabase) | Supabase authentication for .NET applications. |
 | [Okisioli.Teacups.Core](src/Okisioli.Teacups.Core) | Platform-neutral helpers for .NET applications. |
 | [Okisioli.Teacups.Media.Subs](src/Okisioli.Teacups.Media.Subs) | Framework-independent subtitle loading and playback. |
+| [Okisioli.Teacups.Prompts](src/Okisioli.Teacups.Prompts) | Startup loading and keyed lookup for Markdown prompts. |
 | [Okisioli.Teacups.Sharing](src/Okisioli.Teacups.Sharing) | Generation of short public IDs and readable random codes. |
 | [Okisioli.Teacups.Store](src/Okisioli.Teacups.Store) | Provider-neutral contracts for secure key-value storage. |
 | [Okisioli.Teacups.Store.Maui](src/Okisioli.Teacups.Store.Maui) | Secure key-value storage backed by .NET MAUI. |
