@@ -11,12 +11,10 @@ public sealed class FfmpegSubtitleConverter : ISubtitleConverter
         inputPath = Path.GetFullPath(inputPath);
         outputPath = Path.GetFullPath(outputPath);
         string workingDirectory = Path.GetDirectoryName(inputPath)!;
-        string inputArgument = Path.GetRelativePath(workingDirectory, inputPath);
-        string outputArgument = Path.GetRelativePath(workingDirectory, outputPath);
 
         try
         {
-            await MediaProcess.RunAsync("ffmpeg", workingDirectory, $"-i {inputArgument} {outputArgument}");
+            await MediaProcess.RunAsync("ffmpeg", workingDirectory, ["-i", inputPath, outputPath]);
             return true;
         }
         catch (Exception exception)
