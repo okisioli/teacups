@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Auth.GitHub;
+namespace Okisioli.Teacups.Connect.GitHub;
 
 /// <summary>Indicates that GitHub CLI could not be found or could not complete an authentication command.</summary>
 public sealed class GitHubCliException : Exception

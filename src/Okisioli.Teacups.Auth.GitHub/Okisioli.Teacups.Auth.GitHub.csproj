@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <PackageId>Okisioli.Teacups.Auth.GitHub</PackageId>
-    <Version>0.1.0</Version>
-    <Description>GitHub OAuth and GitHub CLI authentication for .NET applications.</Description>
-    <PackageReleaseNotes>Initial release with server-side OAuth authorization-code exchange and desktop GitHub CLI sign-in.</PackageReleaseNotes>
-  </PropertyGroup>
-</Project>

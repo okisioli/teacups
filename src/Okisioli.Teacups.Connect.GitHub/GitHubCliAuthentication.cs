@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Okisioli.Teacups.Auth.GitHub;
+namespace Okisioli.Teacups.Connect.GitHub;
 
 /// <summary>Uses the installed GitHub CLI session to authenticate a desktop application with GitHub.com.</summary>
 public sealed partial class GitHubCliAuthentication

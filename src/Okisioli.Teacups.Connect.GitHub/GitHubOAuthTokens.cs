@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Okisioli.Teacups.Auth.GitHub;
+namespace Okisioli.Teacups.Connect.GitHub;
 
 /// <summary>The access and refresh credentials returned by GitHub OAuth.</summary>
 public sealed class GitHubOAuthTokens

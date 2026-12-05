@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Auth.GitHub;
+namespace Okisioli.Teacups.Connect.GitHub;
 
 /// <summary>The browser URL and the values needed to verify and complete an OAuth request.</summary>
 public sealed class GitHubAuthorization
