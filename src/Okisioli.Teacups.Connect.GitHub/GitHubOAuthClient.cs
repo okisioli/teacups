@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Okisioli.Teacups.Auth.GitHub;
+namespace Okisioli.Teacups.Connect.GitHub;
 
 /// <summary>Starts GitHub OAuth authorization-code requests and exchanges or refreshes tokens on a trusted server.</summary>
 public sealed class GitHubOAuthClient(HttpClient httpClient)

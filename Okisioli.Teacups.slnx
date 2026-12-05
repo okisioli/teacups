@@ -13,7 +13,7 @@
     <Project Path="src/Okisioli.Teacups.Auth.Supabase/Okisioli.Teacups.Auth.Supabase.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth/Okisioli.Teacups.Auth.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth.Cookies/Okisioli.Teacups.Auth.Cookies.csproj" />
-    <Project Path="src/Okisioli.Teacups.Auth.GitHub/Okisioli.Teacups.Auth.GitHub.csproj" />
+    <Project Path="src/Okisioli.Teacups.Connect.GitHub/Okisioli.Teacups.Connect.GitHub.csproj" />
   </Folder>
 </Solution>
 
