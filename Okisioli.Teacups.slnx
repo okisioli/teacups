@@ -14,6 +14,7 @@
     <Project Path="src/Okisioli.Teacups.Auth/Okisioli.Teacups.Auth.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth.Cookies/Okisioli.Teacups.Auth.Cookies.csproj" />
     <Project Path="src/Okisioli.Teacups.Connect.GitHub/Okisioli.Teacups.Connect.GitHub.csproj" />
+    <Project Path="src/Okisioli.Teacups.Connect.Spotify/Okisioli.Teacups.Connect.Spotify.csproj" />
   </Folder>
 </Solution>
 
