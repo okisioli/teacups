@@ -1,5 +1,6 @@
 .idea/
 build/
+/worktrees/
 
 # Created by https://www.toptal.com/developers/gitignore/api/dotnetcore,csharp,rider,jetbrains,visualstudiocode
 # Edit at https://www.toptal.com/developers/gitignore?templates=dotnetcore,csharp,rider,jetbrains,visualstudiocode
