@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Connect.Spotify</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Spotify account connections via server-side OAuth for .NET applications.</Description>
+    <PackageReleaseNotes>Initial release with authorization URLs, authorization code exchange, and token refresh.</PackageReleaseNotes>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
