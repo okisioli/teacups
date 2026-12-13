@@ -2,30 +2,26 @@
 
 Load version-controlled Markdown prompts at startup and inject `IPromptProvider` wherever you need the original text.
 
-Keep the files in the consuming project, for example under `Prompts/`. Register each file during startup. Pass the host's content root to resolve paths the same way as other application content.
+Keep the Markdown files in the consuming project and embed them in its assembly. In the consuming `.csproj`, replace any entries that copy these prompts to the build or publish directories with embedded resources.
+
+```xml
+<ItemGroup>
+  <EmbeddedResource Include="Prompts/translation.md" LogicalName="Prompts/translation.md" />
+  <EmbeddedResource Include="Prompts/editorial-review.md" LogicalName="Prompts/editorial-review.md" />
+</ItemGroup>
+```
+
+In the consuming app's `Program.cs`, register each prompt using its exact `LogicalName`.
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
 using Okisioli.Teacups.Prompts;
 
 builder.Services.AddPrompts(prompts => prompts
-    .WithPrompt("Prompts/translation.md")
-    .WithPrompt("Prompts/editorial-review.md", key: "review"),
-    contentRootPath: builder.Environment.ContentRootPath);
-
-// In a service with an injected IPromptProvider:
-var translationInstructions = promptProvider.Get("translation");
-var reviewInstructions = promptProvider.Get("review");
+    .WithEmbeddedPrompt(typeof(Program).Assembly, "Prompts/translation.md")
+    .WithEmbeddedPrompt(typeof(Program).Assembly, "Prompts/editorial-review.md", key: "review"));
 ```
 
-The default key is the filename without its extension. Keys are case-insensitive. Registration loads and caches the files immediately so missing files and duplicate keys surface during startup.
+Call `promptProvider.Get("translation")` or `promptProvider.Get("review")` to retrieve the text. Keys are case-insensitive. Missing resources and duplicate keys surface during startup. Embedded prompts can be extracted by anyone with access to the assembly.
 
-In the consuming `.csproj`, copy the prompts to both the build and publish directories.
-
-```xml
-<ItemGroup>
-  <None Update="Prompts/**/*.md"
-        CopyToOutputDirectory="PreserveNewest"
-        CopyToPublishDirectory="PreserveNewest" />
-</ItemGroup>
-```
+For prompts supplied as runtime files, use `WithPrompt` and deploy those files alongside the app. Relative paths resolve from the configured content root, which defaults to the application's base directory.
