@@ -11,17 +11,16 @@ Keep the Markdown files in the consuming project and embed them in its assembly.
 </ItemGroup>
 ```
 
-In the consuming app's `Program.cs`, register each prompt using its exact `LogicalName`.
+In the consuming app's `Program.cs`, pass the assembly containing the prompts to `AddPrompts` and register each prompt using its exact `LogicalName`.
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
 using Okisioli.Teacups.Prompts;
 
 builder.Services.AddPrompts(prompts => prompts
-    .WithEmbeddedPrompt(typeof(Program).Assembly, "Prompts/translation.md")
-    .WithEmbeddedPrompt(typeof(Program).Assembly, "Prompts/editorial-review.md", key: "review"));
+    .WithPrompt("Prompts/translation.md")
+    .WithPrompt("Prompts/editorial-review.md", key: "review"),
+    assembly: typeof(Program).Assembly);
 ```
 
 Call `promptProvider.Get("translation")` or `promptProvider.Get("review")` to retrieve the text. Keys are case-insensitive. Missing resources and duplicate keys surface during startup. Embedded prompts can be extracted by anyone with access to the assembly.
-
-For prompts supplied as runtime files, use `WithPrompt` and deploy those files alongside the app. Relative paths resolve from the configured content root, which defaults to the application's base directory.

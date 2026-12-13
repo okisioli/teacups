@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>Okisioli.Teacups.Prompts</PackageId>
-    <Version>0.1.0</Version>
-    <Description>Load source-controlled Markdown prompts at .NET application startup and retrieve them by key.</Description>
-    <PackageReleaseNotes>Introduce Markdown prompt registration and cached lookup through dependency injection.</PackageReleaseNotes>
+    <Version>0.2.0</Version>
+    <Description>Load embedded Markdown prompts at .NET application startup and retrieve them by key.</Description>
+    <PackageReleaseNotes>Breaking change: embed Markdown prompts as assembly resources. AddPrompts requires the containing assembly, and WithPrompt takes a manifest resource name.</PackageReleaseNotes>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>

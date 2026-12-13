@@ -1,6 +1,6 @@
 namespace Okisioli.Teacups.Prompts;
 
-internal sealed class PromptProvider(IReadOnlyDictionary<string, string> prompts) : IPromptProvider
+internal sealed class FilePromptProvider(IReadOnlyDictionary<string, string> prompts) : IPromptProvider
 {
     public string Get(string key)
     {
