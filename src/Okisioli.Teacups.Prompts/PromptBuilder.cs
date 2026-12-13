@@ -1,32 +1,33 @@
+using System.Reflection;
+
 namespace Okisioli.Teacups.Prompts;
 
-/// <summary>Registers individual Markdown prompt files for startup loading.</summary>
+/// <summary>Registers Markdown prompts for startup loading.</summary>
 public sealed class PromptBuilder
 {
-    private readonly string contentRootPath;
-    private readonly Dictionary<string, string> paths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Assembly assembly;
+    private readonly Dictionary<string, string> resourceNames = new(StringComparer.OrdinalIgnoreCase);
 
-    internal PromptBuilder(string contentRootPath)
+    internal PromptBuilder(Assembly assembly)
     {
-        this.contentRootPath = contentRootPath;
+        this.assembly = assembly;
     }
 
-    /// <summary>Adds a Markdown file to load as prompt text.</summary>
-    /// <param name="path">An absolute path or a path relative to the configured content root.</param>
-    /// <param name="key">The lookup key. Uses the filename without its extension when null.</param>
+    /// <summary>Adds a Markdown resource embedded in an assembly to load as prompt text.</summary>
+    /// <param name="resourceName">The exact, case-sensitive manifest resource name, such as the project's <c>LogicalName</c>.</param>
+    /// <param name="key">The lookup key. Uses the filename portion of the resource name without its extension when null.</param>
     /// <returns>This builder, for chaining registrations.</returns>
-    /// <exception cref="ArgumentException">The path or effective key is empty or whitespace, or the path is invalid.</exception>
+    /// <exception cref="ArgumentException">The resource name or effective key is empty or whitespace.</exception>
     /// <exception cref="InvalidOperationException">The effective key is already registered, ignoring case.</exception>
-    public PromptBuilder WithPrompt(string path, string? key = null)
+    public PromptBuilder WithPrompt(string resourceName, string? key = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var fullPath = Path.GetFullPath(path, contentRootPath);
-        key ??= Path.GetFileNameWithoutExtension(fullPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceName);
+        key ??= Path.GetFileNameWithoutExtension(resourceName.Replace('\\', '/'));
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        if (!paths.TryAdd(key, fullPath))
+        if (!resourceNames.TryAdd(key, resourceName))
         {
-            throw new InvalidOperationException($"Prompt key '{key}' is already registered for '{paths[key]}'.");
+            throw new InvalidOperationException($"Prompt key '{key}' is already registered for '{resourceNames[key]}'.");
         }
 
         return this;
@@ -34,10 +35,14 @@ public sealed class PromptBuilder
 
     internal IPromptProvider Load()
     {
-        var prompts = new Dictionary<string, string>(paths.Count, paths.Comparer);
-        foreach (var (key, path) in paths)
+        var prompts = new Dictionary<string, string>(resourceNames.Count, resourceNames.Comparer);
+        foreach (var (key, resourceName) in resourceNames)
         {
-            prompts.Add(key, File.ReadAllText(path));
+            using var stream = assembly.GetManifestResourceStream(resourceName)
+                ?? throw new FileNotFoundException(
+                    $"Embedded prompt resource '{resourceName}' was not found in assembly '{assembly.FullName}'.", resourceName);
+            using var reader = new StreamReader(stream);
+            prompts.Add(key, reader.ReadToEnd());
         }
 
         return new FilePromptProvider(prompts);
