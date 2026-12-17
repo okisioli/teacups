@@ -27,6 +27,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="BasicLibrary\**\*" Exclude="BasicLibrary\**\bin\**;BasicLibrary\**\obj\**;BasicLibrary\**\build\**" />
+    <Content Include="BasicLibrary\**\*" Exclude="BasicLibrary\**\bin\**;BasicLibrary\**\obj\**;BasicLibrary\**\build\**;BasicLibrary\publish\**" />
   </ItemGroup>
 </Project>

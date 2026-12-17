@@ -1,5 +1,6 @@
 .idea/
 build/
+/publish/
 /worktrees/
 
 # Created by https://www.toptal.com/developers/gitignore/api/dotnetcore,csharp,rider,jetbrains,visualstudiocode
