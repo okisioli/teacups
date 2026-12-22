@@ -25,11 +25,11 @@ jobs:
         run: dotnet build -c Release --no-restore
 
       - name: Pack
-        run: dotnet pack -c Release --no-build -o build/nupkg
+        run: dotnet pack -c Release --no-build
 
       - name: Push to NuGet.org
         run: |
-          dotnet nuget push build/nupkg/*.nupkg \
+          dotnet nuget push publish/*.nupkg \
             --api-key "${{ secrets.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate

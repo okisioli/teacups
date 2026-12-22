@@ -56,5 +56,5 @@ to create a minimal starter solution for a modern .NET 10 library, with convenie
 - Central package management and a `Directory.Build.props` file
 - New `.slnx` solution file format
 - Clean folder structure predefined
-- Separation of source files and build artifacts
+- Build artifacts under `build/` and NuGet packages from `dotnet pack` under `publish/`
 - GitHub workflows to publish to NuGet.org and GitHub Packages
