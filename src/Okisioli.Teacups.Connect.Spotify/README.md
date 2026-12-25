@@ -1,14 +1,17 @@
 # Spotify connections
 
-`SpotifyOAuthClient` supports Spotify's confidential authorization-code flow on a trusted server. Generate and bind fresh state to the initiating browser, then redirect to Spotify with the scopes your app needs.
+Install `Okisioli.Teacups.Connect.Spotify`. In your [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) app settings, copy the **Client ID** and add your exact callback under **Redirect URIs**. For this desktop example, register `http://127.0.0.1:8888/callback`. For mobile, register the HTTPS app link or custom scheme your app handles.
+
+Use PKCE for desktop and mobile. Your app provides the browser and callback handler. Configure only the scopes your app needs. The exchange runs directly against Spotify without a client secret or backend.
 
 ```csharp
-var authorizationUrl = SpotifyOAuthClient.CreateAuthorizationUrl(
-    clientId, redirectUri, ["user-read-currently-playing"], state);
+var redirectUri = new Uri("http://127.0.0.1:8888/callback");
+var request = SpotifyOAuthClient.BeginPkceAuthorization(
+    clientId, redirectUri, ["user-read-currently-playing"]);
+var (code, state) = await OpenBrowserAndReceiveCallbackAsync(request.AuthorizationUrl, redirectUri);
+var tokens = await new SpotifyOAuthClient(httpClient).ExchangePkceCodeAsync(request, code, state);
 ```
 
-On callback, validate and consume state before calling `ExchangeCodeAsync` with the code and the same registered redirect URI. Keep the client secret and tokens on the server. With app accounts, associate the connection with the account that started it. For an app without accounts, use its own browser session to identify the connection.
+For server apps with a client secret, use `CreateAuthorizationUrl` and `ExchangeCodeAsync`.
 
-Call `RefreshAsync` when the access token expires. Save a replacement refresh token when Spotify provides one and keep the original otherwise.
-
-[Spotify authorization-code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow) · [Refreshing tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens)
+[Spotify redirect URI requirements](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri)
