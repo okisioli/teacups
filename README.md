@@ -1,10 +1,6 @@
 # Teacups
 
-A collection of small **.NET libraries for various functionality I kept re-writing over the years**.
-
-Even though an agent could roll any of these in seconds, I don't want to keep prompting for the same things (DRY 2.0), and prefer to grow and maintain my own, version-controlled, evolving set of narrow-focused helpers and tools.
-
-A sibling repository, focused on helpers and controls for UI frameworks, can be found at [Teacups UI](https://github.com/okisioli/teacups-ui).
+Reusable .NET libraries and project templates. For UI controls and helpers, see [Teacups UI](https://github.com/okisioli/teacups-ui).
 
 ## Packages
 
@@ -27,7 +23,7 @@ A sibling repository, focused on helpers and controls for UI frameworks, can be 
 | [Okisioli.Teacups.Auth.Cookies](src/Okisioli.Teacups.Auth.Cookies) | Cookie-based authentication for ASP.NET Core. |
 | [Okisioli.Teacups.Auth.Supabase](src/Okisioli.Teacups.Auth.Supabase) | Supabase authentication for .NET applications. |
 | [Okisioli.Teacups.Connect.GitHub](src/Okisioli.Teacups.Connect.GitHub) | GitHub account connections via OAuth and the GitHub CLI. |
-| [Okisioli.Teacups.Connect.Spotify](src/Okisioli.Teacups.Connect.Spotify) | Spotify account connections via server-side OAuth. |
+| [Okisioli.Teacups.Connect.Spotify](src/Okisioli.Teacups.Connect.Spotify) | Spotify account connections via OAuth for desktop, mobile, and server apps. |
 | [Okisioli.Teacups.Store](src/Okisioli.Teacups.Store) | Provider-neutral contracts for secure key-value storage. |
 | [Okisioli.Teacups.Store.Maui](src/Okisioli.Teacups.Store.Maui) | Secure key-value storage backed by .NET MAUI. |
 
@@ -41,20 +37,9 @@ A sibling repository, focused on helpers and controls for UI frameworks, can be 
 
 ## Templates
 
-Install the template package with
-```
-dotnet new install Okisioli.Teacups.Templates
-```
+Install the template package and create a .NET library project.
 
-Inir a new project with
-```
+```sh
+dotnet new install Okisioli.Teacups.Templates
 dotnet new teacups-lib -n MyLibrary
 ```
-
-to create a minimal starter solution for a modern .NET 10 library, with convenient defaults such as:
-
-- Central package management and a `Directory.Build.props` file
-- New `.slnx` solution file format
-- Clean folder structure predefined
-- Separation of source files and build artifacts
-- GitHub workflows to publish to NuGet.org and GitHub Packages
