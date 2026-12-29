@@ -72,13 +72,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
     /// <inheritdoc />
     /// <remarks>The open has a 15-second deadline. Notifications can be raised on a background thread.</remarks>
-    public Task LoadAsync(string file, CancellationToken cancellationToken = default) =>
-        LoadAsync(file, cancellationToken, expectedVersion: null);
-
-    protected Task ReloadAsync(string file, long expectedVersion) =>
-        LoadAsync(file, CancellationToken.None, expectedVersion);
-
-    private async Task LoadAsync(string file, CancellationToken cancellationToken, long? expectedVersion)
+    public async Task LoadAsync(string file, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -92,9 +86,6 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         lock (requestLock)
         {
             openToken.ThrowIfCancellationRequested();
-            if (expectedVersion.HasValue && expectedVersion.Value != sourceVersion)
-                return;
-
             version = Interlocked.Increment(ref sourceVersion);
             var previous = activeOpen;
             activeOpen = open;
@@ -217,13 +208,6 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     protected abstract void OnPause();
     protected abstract void OnSeek(long time);
 
-    protected void OnMediaEndReached(long version)
-    {
-        UpdatePlayback(version, PlaybackState.Stopped, time: CurrentMediaDuration);
-        if (IsCurrentSource(version))
-            MediaEndReached?.Invoke(this, EventArgs.Empty);
-    }
-
     protected void UpdatePlayback(long version, PlaybackState? state = null, long? time = null,
         long? duration = null, bool? canSeek = null)
     {
@@ -232,15 +216,26 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             if (!IsCurrentSource(version) || !playback.IsLoaded)
                 return;
 
-            var next = state == PlaybackState.Failed
-                ? new PlaybackSnapshot(PlaybackState.Failed)
-                : playback with
+            if (playback.State == PlaybackState.Ended && state is not (PlaybackState.Playing or PlaybackState.Failed))
+                return;
+
+            var next = state switch
+            {
+                PlaybackState.Failed => new(PlaybackState.Failed),
+                PlaybackState.Ended => playback with
+                {
+                    State = PlaybackState.Ended,
+                    Time = Math.Max(playback.Time, playback.Duration),
+                    CanSeek = false
+                },
+                _ => playback with
                 {
                     State = state ?? playback.State,
                     Time = time.HasValue ? Math.Max(0, time.Value) : playback.Time,
                     Duration = duration.HasValue ? Math.Max(0, duration.Value) : playback.Duration,
                     CanSeek = canSeek ?? playback.CanSeek
-                };
+                }
+            };
             SetPlayback(next, version);
         }
     }
@@ -284,19 +279,27 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             Notify(nameof(CurrentMediaDuration), before.Duration != after.Duration);
             Notify(nameof(CurrentTime), before.Time != after.Time);
             Notify(nameof(CanSeek), before.CanSeek != after.CanSeek);
+            if (before.State != PlaybackState.Ended && after.State == PlaybackState.Ended)
+                Publish(() => MediaEndReached?.Invoke(this, EventArgs.Empty));
 
             void Notify(string property, bool changed)
             {
-                if (!changed || !IsCurrentSource(change.Version))
+                if (changed)
+                    Publish(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property)));
+            }
+
+            void Publish(Action notify)
+            {
+                if (!IsCurrentSource(change.Version))
                     return;
 
                 try
                 {
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+                    notify();
                 }
                 catch (Exception ex)
                 {
-                    logger?.LogError(ex, "A playback property notification failed.");
+                    logger?.LogError(ex, "A playback notification failed.");
                 }
             }
         }

@@ -20,10 +20,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
 
     private Point cropTopLeft;
     private Point cropBottomRight;
-    private OpenedSource? currentSource;
     private Action? detachPlaybackEvents;
-
-    private sealed record OpenedSource(string Location, long Version);
 
     /// <summary>Gets the player for attachment to an application-provided video view.</summary>
     /// <remarks>The wrapper owns this player. Detach the view before disposing the wrapper.</remarks>
@@ -39,7 +36,6 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         vlcLogger = loggerFactory?.CreateLogger<VlcEngine>();
 
         libVlc.Log += LibVlc_Log;
-        MediaPlayer.EndReached += MediaPlayer_EndReached;
         MediaPlayer.EncounteredError += (_, _) =>
         {
             logger?.LogError("An unknown error occurred in VLC MediaPlayer during playback.");
@@ -50,7 +46,6 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     {
         try
         {
-            Volatile.Write(ref currentSource, null);
             detachPlaybackEvents?.Invoke();
             detachPlaybackEvents = null;
             MediaPlayer.Stop();
@@ -62,7 +57,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
                 ? new VlcMedia(libVlc, location)
                 : new VlcMedia(libVlc, file, FromType.FromPath);
             detachPlaybackEvents = SubscribeToPlayback(version);
-            return await OpenPausedAsync(media, new OpenedSource(file, version), cancellationToken).ConfigureAwait(false);
+            return await OpenPausedAsync(media, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is VLCException or ArgumentException)
         {
@@ -70,7 +65,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         }
     }
 
-    private async Task<OpenedPlayback> OpenPausedAsync(VlcMedia media, OpenedSource source, CancellationToken cancellationToken)
+    private async Task<OpenedPlayback> OpenPausedAsync(VlcMedia media, CancellationToken cancellationToken)
     {
         var playing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var paused = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -96,7 +91,6 @@ public class VlcPlayerWrapper : NotifyPlayerBase
 
             var snapshot = new OpenedPlayback(Math.Max(MediaPlayer.Time, 0), Math.Max(MediaPlayer.Length, 0), MediaPlayer.IsSeekable);
             cancellationToken.ThrowIfCancellationRequested();
-            Volatile.Write(ref currentSource, source);
             opened = true;
             return snapshot;
         }
@@ -131,6 +125,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         MediaPlayer.Playing += OnPlaying;
         MediaPlayer.Paused += OnPaused;
         MediaPlayer.Stopped += OnStopped;
+        MediaPlayer.EndReached += OnEnded;
         MediaPlayer.EncounteredError += OnError;
         MediaPlayer.TimeChanged += OnTimeChanged;
         MediaPlayer.LengthChanged += OnLengthChanged;
@@ -141,15 +136,23 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             MediaPlayer.Playing -= OnPlaying;
             MediaPlayer.Paused -= OnPaused;
             MediaPlayer.Stopped -= OnStopped;
+            MediaPlayer.EndReached -= OnEnded;
             MediaPlayer.EncounteredError -= OnError;
             MediaPlayer.TimeChanged -= OnTimeChanged;
             MediaPlayer.LengthChanged -= OnLengthChanged;
             MediaPlayer.SeekableChanged -= OnSeekableChanged;
         };
 
-        void OnPlaying(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Playing);
+        void OnPlaying(object? sender, EventArgs args)
+        {
+            if (State == PlaybackState.Ended)
+                UpdatePlayback(version, PlaybackState.Playing, time: 0, canSeek: MediaPlayer.IsSeekable);
+            else
+                UpdatePlayback(version, PlaybackState.Playing);
+        }
         void OnPaused(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Paused);
         void OnStopped(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Stopped, canSeek: false);
+        void OnEnded(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Ended);
         void OnError(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Failed);
         void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs args) => UpdatePlayback(version, time: args.Time);
         void OnLengthChanged(object? sender, MediaPlayerLengthChangedEventArgs args) => UpdatePlayback(version, duration: args.Length);
@@ -186,30 +189,6 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         MediaPlayer.CropGeometry = $"{cropBottomRight.X}x{cropBottomRight.Y}+{cropTopLeft.X}+{cropTopLeft.Y}";
     }
 
-    private void MediaPlayer_EndReached(object? sender, EventArgs e)
-    {
-        logger?.LogInformation("EndReached in MediaPlayer.");
-        var source = Volatile.Read(ref currentSource);
-        if (source is not null)
-            _ = Task.Run(() => ReloadAfterEndAsync(source));
-    }
-
-    private async Task ReloadAfterEndAsync(OpenedSource source)
-    {
-        if (!IsMediaLoaded || !IsCurrentSource(source.Version))
-            return;
-
-        try
-        {
-            OnMediaEndReached(source.Version);
-            await ReloadAsync(source.Location, source.Version).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or ObjectDisposedException)
-        {
-            logger?.LogDebug(ex, "Could not reload media after playback ended.");
-        }
-    }
-
     private void LibVlc_Log(object? sender, LogEventArgs args)
     {
         if (args.Level >= VlcLogVerbosity)
@@ -238,10 +217,8 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     /// <inheritdoc />
     protected override void DisposePlayer()
     {
-        Volatile.Write(ref currentSource, null);
         detachPlaybackEvents?.Invoke();
         detachPlaybackEvents = null;
-        MediaPlayer.EndReached -= MediaPlayer_EndReached;
         libVlc.Log -= LibVlc_Log;
         MediaPlayer.Dispose();
     }
