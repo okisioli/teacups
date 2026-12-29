@@ -7,12 +7,17 @@ public interface IVideoPlayer : IDisposable
 {
     /// <summary>Gets whether a source has been loaded successfully.</summary>
     bool IsMediaLoaded { get; }
-    /// <summary>Gets the loaded media duration in milliseconds.</summary>
+    /// <summary>Gets the loaded media duration in milliseconds, or zero when it is unknown.</summary>
     long CurrentMediaDuration { get; }
-    /// <summary>Gets or sets the playback position in milliseconds.</summary>
+    /// <summary>Gets the elapsed playback time or requests a seek in milliseconds.</summary>
+    /// <remarks>Seeking is available when <see cref="CanSeek"/> is true.</remarks>
     long CurrentTime { get; set; }
-    /// <summary>Gets the wrapper's current playing state.</summary>
+    /// <summary>Gets whether the player is playing.</summary>
     bool IsPlaying { get; }
+    /// <summary>Gets the state reported by the playback engine.</summary>
+    PlaybackState State { get; }
+    /// <summary>Gets whether the current source supports seeking.</summary>
+    bool CanSeek { get; }
 
     /// <summary>Loads a local path or media URL and prepares it for playback.</summary>
     /// <param name="file">The local path or media URL to open.</param>

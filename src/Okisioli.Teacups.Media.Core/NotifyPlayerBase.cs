@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Drawing;
 using Microsoft.Extensions.Logging;
-using Timer = System.Timers.Timer;
 
 namespace Okisioli.Teacups.Media.Core;
 
@@ -10,7 +9,6 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 {
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
     private readonly ILogger<NotifyPlayerBase>? logger;
-    private readonly Timer timer;
     private readonly SemaphoreSlim openGate = new(1, 1);
     private readonly Lock requestLock = new();
     private readonly CancellationTokenSource disposal = new();
@@ -18,66 +16,59 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     private CancellationTokenSource? activeOpen;
     private long sourceVersion;
     private int disposed;
+    private PlaybackSnapshot playback = new(PlaybackState.Empty);
+    private readonly Queue<PlaybackChange> playbackChanges = new();
+    private bool notifying;
+
+    private sealed record PlaybackSnapshot(PlaybackState State, long Time = 0, long Duration = 0, bool CanSeek = false)
+    {
+        public bool IsLoaded => State is PlaybackState.Paused or PlaybackState.Playing or PlaybackState.Stopped or PlaybackState.Ended;
+    }
+
+    private sealed record PlaybackChange(long Version, PlaybackSnapshot Before, PlaybackSnapshot After);
+
+    /// <summary>Playback values reported by the engine when a source becomes ready.</summary>
+    protected readonly record struct OpenedPlayback(long Time, long Duration, bool CanSeek);
 
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
     /// <inheritdoc />
     public event EventHandler? MediaEndReached;
 
-    private bool isMediaLoaded;
     /// <inheritdoc />
-    public bool IsMediaLoaded => isMediaLoaded;
+    public bool IsMediaLoaded => Volatile.Read(ref playback).IsLoaded;
 
     /// <inheritdoc />
-    public long CurrentMediaDuration { get; private set; }
+    public long CurrentMediaDuration => Volatile.Read(ref playback).Duration;
 
-
-    private bool isPlaying;
     /// <inheritdoc />
-    public bool IsPlaying
-    {
-        get => isPlaying;
-        private set
-        {
-            logger?.LogTrace($"Setting IsPlaying: {value}");
-            isPlaying = value;
-            OnPropertyChanged(nameof(IVideoPlayer.IsPlaying));
-        }
-    }
+    public bool IsPlaying => State == PlaybackState.Playing;
+
+    /// <inheritdoc />
+    public PlaybackState State => Volatile.Read(ref playback).State;
+
+    /// <inheritdoc />
+    public bool CanSeek => Volatile.Read(ref playback).CanSeek;
 
     /// <inheritdoc />
     public long CurrentTime
     {
-        get => CurrentTimeImpl;
-        set
+        get => Volatile.Read(ref playback).Time;
+        set => WithLoadedPlayer(() =>
         {
-            CurrentTimeImpl = value;
-            OnPropertyChanged(nameof(IVideoPlayer.CurrentTime));
-        }
+            if (CanSeek)
+                OnSeek(Math.Max(value, 0));
+        });
     }
 
-    protected abstract long CurrentTimeImpl { get; set; }
-
-    protected NotifyPlayerBase()
+    protected NotifyPlayerBase(ILoggerFactory? loggerFactory = null)
     {
         disposalToken = disposal.Token;
-        // TODO make the running Timer optional
-        // only instantiate if an interval parameter has been passed to ctor
-        timer = new Timer();
-        timer.Interval = 40;
-        timer.Elapsed += (_, _) => OnPropertyChanged(nameof(CurrentTime));
-    }
-
-    protected NotifyPlayerBase(ILoggerFactory? loggerFactory) : this()
-    {
         logger = loggerFactory?.CreateLogger<NotifyPlayerBase>();
     }
 
     /// <inheritdoc />
-    public void Load(string file)
-    {
-        LoadAsync(file).GetAwaiter().GetResult();
-    }
+    public void Load(string file) => LoadAsync(file).GetAwaiter().GetResult();
 
     /// <inheritdoc />
     /// <remarks>The open has a 15-second deadline. Notifications can be raised on a background thread.</remarks>
@@ -90,7 +81,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     private async Task LoadAsync(string file, CancellationToken cancellationToken, long? expectedVersion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
         cancellationToken.ThrowIfCancellationRequested();
 
         using var timeout = new CancellationTokenSource(OpenTimeout);
@@ -100,12 +91,14 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         long version;
         lock (requestLock)
         {
+            openToken.ThrowIfCancellationRequested();
             if (expectedVersion.HasValue && expectedVersion.Value != sourceVersion)
                 return;
 
             version = Interlocked.Increment(ref sourceVersion);
             var previous = activeOpen;
             activeOpen = open;
+            SetPlayback(new(PlaybackState.Opening), version);
             previous?.Cancel();
         }
 
@@ -113,7 +106,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         try
         {
             await openGate.WaitAsync(openToken).ConfigureAwait(false);
-            // Native cleanup may block after cancellation. Keep the gate until that cleanup finishes.
+            // Keep the gate until native cleanup finishes, even if the caller has already timed out.
             operation = Task.Run(() => OpenAndReleaseAsync(file, version, openToken));
             await operation.WaitAsync(openToken).ConfigureAwait(false);
         }
@@ -122,12 +115,18 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             if (operation is not null)
                 _ = ObserveOpenCompletionAsync(operation);
 
+            SetOpenFailure(version, timeout.IsCancellationRequested ? PlaybackState.Failed : PlaybackState.Empty);
             cancellationToken.ThrowIfCancellationRequested();
             disposalToken.ThrowIfCancellationRequested();
             if (!IsCurrentSource(version))
                 throw new OperationCanceledException("A newer media open superseded this request.", ex, openToken);
 
             throw new TimeoutException($"The media did not open within {OpenTimeout.TotalSeconds:g} seconds.", ex);
+        }
+        catch (IOException)
+        {
+            SetOpenFailure(version, PlaybackState.Failed);
+            throw;
         }
         finally
         {
@@ -146,32 +145,32 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
     private async Task OpenAndReleaseAsync(string file, long version, CancellationToken cancellationToken)
     {
+        OpenedPlayback opened;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            timer.Stop();
-            isPlaying = false;
-            isMediaLoaded = false;
-            CurrentMediaDuration = 0;
-
-            var duration = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
-            lock (requestLock)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                CurrentMediaDuration = duration;
-                isMediaLoaded = true;
-            }
+            opened = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
         }
-        finally
+        catch
         {
             openGate.Release();
+            throw;
+        }
+
+        lock (requestLock)
+        {
+            openGate.Release();
+            cancellationToken.ThrowIfCancellationRequested();
+            SetPlayback(new(PlaybackState.Paused, opened.Time, opened.Duration, opened.CanSeek), version);
+        }
+    }
+
+    private void SetOpenFailure(long version, PlaybackState state)
+    {
+        lock (requestLock)
+        {
             if (IsCurrentSource(version))
-            {
-                OnPropertyChanged(nameof(IsPlaying));
-                OnPropertyChanged(nameof(IsMediaLoaded));
-                OnPropertyChanged(nameof(CurrentMediaDuration));
-                OnPropertyChanged(nameof(CurrentTime));
-            }
+                SetPlayback(new(state), version);
         }
     }
 
@@ -181,56 +180,126 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     }
 
     /// <inheritdoc />
-    public void Play()
+    public void Play() => WithLoadedPlayer(() =>
     {
-        if (IsMediaLoaded && !IsPlaying)
-        {
-            logger?.LogDebug("Starting playback.");
+        if (!IsPlaying)
             OnPlay();
-            IsPlaying = true;
-            timer.Start();
-        }
-        else
-        {
-            logger?.LogWarning("Play ignored because already playing.");
-        }
-    }
+    });
 
     /// <inheritdoc />
-    public void Pause()
+    public void Pause() => WithLoadedPlayer(() =>
     {
-        logger?.LogDebug("Pause invoked.");
-
-        if (IsMediaLoaded && IsPlaying)
-        {
-            logger?.LogDebug("Pausing playback.");
+        if (IsPlaying)
             OnPause();
-            IsPlaying = false;
-            timer.Stop();
-        }
-        else
+    });
+
+    protected void WithLoadedPlayer(Action action)
+    {
+        if (IsDisposed || !openGate.Wait(0))
+            return;
+
+        try
         {
-            logger?.LogWarning("Pause ignored because not playing.");
+            if (!IsDisposed && IsMediaLoaded)
+                action();
+        }
+        finally
+        {
+            openGate.Release();
         }
     }
 
     /// <inheritdoc />
     public abstract void SetCrop(Point origin, Size size);
 
-    protected abstract Task<long> OnLoadAsync(string file, long version, CancellationToken cancellationToken);
+    protected abstract Task<OpenedPlayback> OnLoadAsync(string file, long version, CancellationToken cancellationToken);
     protected abstract void OnPlay();
     protected abstract void OnPause();
+    protected abstract void OnSeek(long time);
 
-    protected void OnMediaEndReached()
+    protected void OnMediaEndReached(long version)
     {
-        IsPlaying = false;
-        CurrentTime = CurrentMediaDuration;
-        MediaEndReached?.Invoke(this, EventArgs.Empty);
+        UpdatePlayback(version, PlaybackState.Stopped, time: CurrentMediaDuration);
+        if (IsCurrentSource(version))
+            MediaEndReached?.Invoke(this, EventArgs.Empty);
     }
 
-    protected void OnPropertyChanged(string propertyName)
+    protected void UpdatePlayback(long version, PlaybackState? state = null, long? time = null,
+        long? duration = null, bool? canSeek = null)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        lock (requestLock)
+        {
+            if (!IsCurrentSource(version) || !playback.IsLoaded)
+                return;
+
+            var next = state == PlaybackState.Failed
+                ? new PlaybackSnapshot(PlaybackState.Failed)
+                : playback with
+                {
+                    State = state ?? playback.State,
+                    Time = time.HasValue ? Math.Max(0, time.Value) : playback.Time,
+                    Duration = duration.HasValue ? Math.Max(0, duration.Value) : playback.Duration,
+                    CanSeek = canSeek ?? playback.CanSeek
+                };
+            SetPlayback(next, version);
+        }
+    }
+
+    private void SetPlayback(PlaybackSnapshot next, long version)
+    {
+        var previous = playback;
+        if (previous == next)
+            return;
+
+        Volatile.Write(ref playback, next);
+        playbackChanges.Enqueue(new(version, previous, next));
+        if (!notifying)
+        {
+            notifying = true;
+            ThreadPool.QueueUserWorkItem(_ => PublishPlaybackChanges());
+        }
+    }
+
+    private void PublishPlaybackChanges()
+    {
+        while (true)
+        {
+            PlaybackChange change;
+            lock (requestLock)
+            {
+                if (!playbackChanges.TryDequeue(out var pending))
+                {
+                    notifying = false;
+                    return;
+                }
+
+                change = pending;
+            }
+
+            var before = change.Before;
+            var after = change.After;
+            Notify(nameof(State), before.State != after.State);
+            Notify(nameof(IsPlaying), (before.State == PlaybackState.Playing) != (after.State == PlaybackState.Playing));
+            Notify(nameof(IsMediaLoaded), before.IsLoaded != after.IsLoaded);
+            Notify(nameof(CurrentMediaDuration), before.Duration != after.Duration);
+            Notify(nameof(CurrentTime), before.Time != after.Time);
+            Notify(nameof(CanSeek), before.CanSeek != after.CanSeek);
+
+            void Notify(string property, bool changed)
+            {
+                if (!changed || !IsCurrentSource(change.Version))
+                    return;
+
+                try
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+                }
+                catch (Exception ex)
+                {
+                    logger?.LogError(ex, "A playback property notification failed.");
+                }
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -243,7 +312,6 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         openGate.Wait();
         try
         {
-            timer.Dispose();
             DisposePlayer();
         }
         finally

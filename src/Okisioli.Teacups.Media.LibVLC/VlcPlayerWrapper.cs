@@ -21,6 +21,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     private Point cropTopLeft;
     private Point cropBottomRight;
     private OpenedSource? currentSource;
+    private Action? detachPlaybackEvents;
 
     private sealed record OpenedSource(string Location, long Version);
 
@@ -45,17 +46,13 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         };
     }
 
-    protected override long CurrentTimeImpl
-    {
-        get => IsMediaLoaded ? Math.Max(MediaPlayer.Time, 0) : 0;
-        set => MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(value));
-    }
-
-    protected override async Task<long> OnLoadAsync(string file, long version, CancellationToken cancellationToken)
+    protected override async Task<OpenedPlayback> OnLoadAsync(string file, long version, CancellationToken cancellationToken)
     {
         try
         {
             Volatile.Write(ref currentSource, null);
+            detachPlaybackEvents?.Invoke();
+            detachPlaybackEvents = null;
             MediaPlayer.Stop();
             MediaPlayer.Media = null;
             cancellationToken.ThrowIfCancellationRequested();
@@ -64,6 +61,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             using var media = !Path.IsPathRooted(file) && Uri.TryCreate(file, UriKind.Absolute, out var location)
                 ? new VlcMedia(libVlc, location)
                 : new VlcMedia(libVlc, file, FromType.FromPath);
+            detachPlaybackEvents = SubscribeToPlayback(version);
             return await OpenPausedAsync(media, new OpenedSource(file, version), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is VLCException or ArgumentException)
@@ -72,7 +70,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         }
     }
 
-    private async Task<long> OpenPausedAsync(VlcMedia media, OpenedSource source, CancellationToken cancellationToken)
+    private async Task<OpenedPlayback> OpenPausedAsync(VlcMedia media, OpenedSource source, CancellationToken cancellationToken)
     {
         var playing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var paused = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -96,11 +94,11 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             if (MediaPlayer.IsSeekable)
                 MediaPlayer.SeekTo(TimeSpan.Zero);
 
-            var duration = Math.Max(MediaPlayer.Length, 0);
+            var snapshot = new OpenedPlayback(Math.Max(MediaPlayer.Time, 0), Math.Max(MediaPlayer.Length, 0), MediaPlayer.IsSeekable);
             cancellationToken.ThrowIfCancellationRequested();
             Volatile.Write(ref currentSource, source);
             opened = true;
-            return duration;
+            return snapshot;
         }
         finally
         {
@@ -111,6 +109,8 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             MediaPlayer.EndReached -= OnOpenFailed;
             if (!opened)
             {
+                detachPlaybackEvents?.Invoke();
+                detachPlaybackEvents = null;
                 MediaPlayer.Stop();
                 MediaPlayer.Media = null;
             }
@@ -126,6 +126,36 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         }
     }
 
+    private Action SubscribeToPlayback(long version)
+    {
+        MediaPlayer.Playing += OnPlaying;
+        MediaPlayer.Paused += OnPaused;
+        MediaPlayer.Stopped += OnStopped;
+        MediaPlayer.EncounteredError += OnError;
+        MediaPlayer.TimeChanged += OnTimeChanged;
+        MediaPlayer.LengthChanged += OnLengthChanged;
+        MediaPlayer.SeekableChanged += OnSeekableChanged;
+
+        return () =>
+        {
+            MediaPlayer.Playing -= OnPlaying;
+            MediaPlayer.Paused -= OnPaused;
+            MediaPlayer.Stopped -= OnStopped;
+            MediaPlayer.EncounteredError -= OnError;
+            MediaPlayer.TimeChanged -= OnTimeChanged;
+            MediaPlayer.LengthChanged -= OnLengthChanged;
+            MediaPlayer.SeekableChanged -= OnSeekableChanged;
+        };
+
+        void OnPlaying(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Playing);
+        void OnPaused(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Paused);
+        void OnStopped(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Stopped, canSeek: false);
+        void OnError(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Failed);
+        void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs args) => UpdatePlayback(version, time: args.Time);
+        void OnLengthChanged(object? sender, MediaPlayerLengthChangedEventArgs args) => UpdatePlayback(version, duration: args.Length);
+        void OnSeekableChanged(object? sender, MediaPlayerSeekableChangedEventArgs args) => UpdatePlayback(version, canSeek: args.Seekable != 0);
+    }
+
     protected override void OnPlay()
     {
         MediaPlayer.Play();
@@ -135,6 +165,8 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     {
         MediaPlayer.SetPause(true);
     }
+
+    protected override void OnSeek(long time) => MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(time));
 
     /// <inheritdoc />
     public override void SetCrop(Point origin, Size size)
@@ -169,7 +201,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
 
         try
         {
-            OnMediaEndReached();
+            OnMediaEndReached(source.Version);
             await ReloadAsync(source.Location, source.Version).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or ObjectDisposedException)
@@ -207,6 +239,8 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     protected override void DisposePlayer()
     {
         Volatile.Write(ref currentSource, null);
+        detachPlaybackEvents?.Invoke();
+        detachPlaybackEvents = null;
         MediaPlayer.EndReached -= MediaPlayer_EndReached;
         libVlc.Log -= LibVlc_Log;
         MediaPlayer.Dispose();
