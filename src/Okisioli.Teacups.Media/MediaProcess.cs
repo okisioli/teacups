@@ -5,13 +5,6 @@ namespace Okisioli.Teacups.Media;
 
 internal static class MediaProcess
 {
-    public static Task RunAsync(string executable, string workingDirectory, string arguments)
-    {
-        var startInfo = CreateStartInfo(executable, workingDirectory);
-        startInfo.Arguments = arguments;
-        return RunAsync(startInfo, null, null);
-    }
-
     public static Task RunAsync(string executable, string workingDirectory, string[] arguments,
         Action<string>? onOutput = null, Action<string>? onError = null)
     {
