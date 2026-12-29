@@ -161,6 +161,10 @@ public class VlcPlayerWrapper : NotifyPlayerBase
 
     protected override void OnPlay()
     {
+        // LibVLC retains the ended input until it is stopped. The assigned media remains loaded.
+        if (State == PlaybackState.Ended)
+            MediaPlayer.Stop();
+
         MediaPlayer.Play();
     }
 
