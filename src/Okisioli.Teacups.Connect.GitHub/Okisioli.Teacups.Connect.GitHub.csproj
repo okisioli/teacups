@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Connect.GitHub</PackageId>
+    <Version>0.1.0</Version>
+    <Description>GitHub account connections via OAuth and the GitHub CLI for .NET applications.</Description>
+    <PackageReleaseNotes>Renamed from Okisioli.Teacups.Auth.GitHub. Update the package reference and namespace when migrating.</PackageReleaseNotes>
+  </PropertyGroup>
+</Project>

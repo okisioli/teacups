@@ -1,14 +1,21 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Okisioli.Internals.Git/Okisioli.Internals.Git.csproj" />
+    <Project Path="src/Okisioli.Teacups.Core/Okisioli.Teacups.Core.csproj" />
+    <Project Path="src/Okisioli.Teacups.Prompts/Okisioli.Teacups.Prompts.csproj" />
     <Project Path="src/Okisioli.Teacups.System/Okisioli.Teacups.System.csproj" />
     <Project Path="src/Okisioli.Teacups.System.Windows/Okisioli.Teacups.System.Windows.csproj" />
     <Project Path="src/Okisioli.Teacups.Sharing/Okisioli.Teacups.Sharing.csproj" />
     <Project Path="src/Okisioli.Teacups.Store/Okisioli.Teacups.Store.csproj" />
     <Project Path="src/Okisioli.Teacups.Store.Maui/Okisioli.Teacups.Store.Maui.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media/Okisioli.Teacups.Media.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media.Abstractions/Okisioli.Teacups.Media.Abstractions.csproj" />
     <Project Path="src/Okisioli.Teacups.Media.Subs/Okisioli.Teacups.Media.Subs.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth.Supabase/Okisioli.Teacups.Auth.Supabase.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth/Okisioli.Teacups.Auth.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth.Cookies/Okisioli.Teacups.Auth.Cookies.csproj" />
+    <Project Path="src/Okisioli.Teacups.Connect.GitHub/Okisioli.Teacups.Connect.GitHub.csproj" />
+    <Project Path="src/Okisioli.Teacups.Connect.Spotify/Okisioli.Teacups.Connect.Spotify.csproj" />
   </Folder>
 </Solution>
 

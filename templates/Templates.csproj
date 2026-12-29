@@ -7,9 +7,9 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Version>1.6.0</Version>
+    <Version>1.7.0</Version>
     <PackageReleaseNotes>
-      - Generate XML documentation by default in new Basic Library projects.
+      - Ignore the repository-root worktrees directory in new Basic Library projects.
     </PackageReleaseNotes>
   </PropertyGroup>
 

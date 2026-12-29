@@ -50,3 +50,9 @@ jobs:
       - run: dotnet restore "${{ matrix.project }}" -p:RestoreLockedMode=true
       - run: dotnet build "${{ matrix.project }}" --no-restore -c Release -m:1
       - run: dotnet test "${{ matrix.project }}" --no-build -c Release -m:1
+
+      - name: Verify Spotify OAuth flows
+        if: matrix.project == 'src/Okisioli.Teacups.Connect.Spotify/Okisioli.Teacups.Connect.Spotify.csproj'
+        run: |
+          dotnet build tests/Okisioli.Teacups.Connect.Spotify.Tests/Okisioli.Teacups.Connect.Spotify.Tests.csproj -c Release -m:1 -p:RestoreLockedMode=true
+          dotnet run --project tests/Okisioli.Teacups.Connect.Spotify.Tests/Okisioli.Teacups.Connect.Spotify.Tests.csproj -c Release --no-build

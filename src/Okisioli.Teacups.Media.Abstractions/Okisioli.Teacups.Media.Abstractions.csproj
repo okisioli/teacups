@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Media.Abstractions</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Contracts for audio extraction, subtitle conversion, and video downloads.</Description>
+    <PackageReleaseNotes>Initial release of audio extraction, subtitle conversion, and video download contracts.</PackageReleaseNotes>
+  </PropertyGroup>
+</Project>

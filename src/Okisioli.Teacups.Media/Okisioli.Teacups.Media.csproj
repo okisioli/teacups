@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Media</PackageId>
+    <Version>0.1.0</Version>
+    <Description>FFmpeg and yt-dlp implementations for Teacups media operations.</Description>
+    <PackageReleaseNotes>Initial release with audio stream copying, SRT-to-WebVTT conversion, and single-video MP4 downloading.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Okisioli.Teacups.Media.Abstractions/Okisioli.Teacups.Media.Abstractions.csproj" />
+  </ItemGroup>
+</Project>
