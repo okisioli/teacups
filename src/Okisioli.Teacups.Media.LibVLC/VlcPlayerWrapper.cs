@@ -19,8 +19,6 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     private readonly ILogger<VlcPlayerWrapper>? logger;
     private readonly ILogger<VlcEngine>? vlcLogger;
 
-    private Point cropTopLeft;
-    private Point cropBottomRight;
     private Action? detachPlaybackEvents;
 
     /// <summary>Gets the player for attachment to an application-provided video view.</summary>
@@ -174,22 +172,21 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     protected override void OnSeek(long time) => MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(time));
 
     /// <inheritdoc />
-    public override void SetCrop(Point origin, Size size)
+    public override void SetCrop(Point origin, Size size) => WithLoadedPlayer(() =>
     {
-        if (!VideoTrack.HasValue)
+        if (VideoTrack is not { } track)
             return;
 
-        if (origin.X + size.Width > VideoTrack.Value.Width
-            || origin.Y + size.Height > VideoTrack.Value.Height)
+        if (origin.X < 0 || origin.Y < 0 || size.Width <= 0 || size.Height <= 0
+            || (long)origin.X + size.Width > track.Width
+            || (long)origin.Y + size.Height > track.Height)
         {
             logger?.LogDebug("Tried cropping beyond edges; aborting");
             return;
         }
 
-        cropTopLeft = origin;
-        cropBottomRight = new Point(size.Width + origin.X, size.Height + origin.Y);
-        MediaPlayer.CropGeometry = $"{cropBottomRight.X}x{cropBottomRight.Y}+{cropTopLeft.X}+{cropTopLeft.Y}";
-    }
+        MediaPlayer.CropGeometry = $"{size.Width}x{size.Height}+{origin.X}+{origin.Y}";
+    });
 
     private void LibVlc_Log(object? sender, LogEventArgs args)
     {
