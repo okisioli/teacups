@@ -20,7 +20,9 @@ public class VlcPlayerWrapper : NotifyPlayerBase
 
     private Point cropTopLeft;
     private Point cropBottomRight;
-    private string? currentSource;
+    private OpenedSource? currentSource;
+
+    private sealed record OpenedSource(string Location, long Version);
 
     /// <summary>Gets the player for attachment to an application-provided video view.</summary>
     /// <remarks>The wrapper owns this player. Detach the view before disposing the wrapper.</remarks>
@@ -49,7 +51,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         set => MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(value));
     }
 
-    protected override async Task<long> OnLoadAsync(string file, CancellationToken cancellationToken)
+    protected override async Task<long> OnLoadAsync(string file, long version, CancellationToken cancellationToken)
     {
         try
         {
@@ -62,7 +64,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             using var media = !Path.IsPathRooted(file) && Uri.TryCreate(file, UriKind.Absolute, out var location)
                 ? new VlcMedia(libVlc, location)
                 : new VlcMedia(libVlc, file, FromType.FromPath);
-            return await OpenPausedAsync(media, file, cancellationToken).ConfigureAwait(false);
+            return await OpenPausedAsync(media, new OpenedSource(file, version), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is VLCException or ArgumentException)
         {
@@ -70,7 +72,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         }
     }
 
-    private async Task<long> OpenPausedAsync(VlcMedia media, string source, CancellationToken cancellationToken)
+    private async Task<long> OpenPausedAsync(VlcMedia media, OpenedSource source, CancellationToken cancellationToken)
     {
         var playing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var paused = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -160,15 +162,15 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             _ = Task.Run(() => ReloadAfterEndAsync(source));
     }
 
-    private async Task ReloadAfterEndAsync(string source)
+    private async Task ReloadAfterEndAsync(OpenedSource source)
     {
-        if (!IsMediaLoaded || !ReferenceEquals(source, Volatile.Read(ref currentSource)))
+        if (!IsMediaLoaded || !IsCurrentSource(source.Version))
             return;
 
         try
         {
             OnMediaEndReached();
-            await LoadAsync(source).ConfigureAwait(false);
+            await ReloadAsync(source.Location, source.Version).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or ObjectDisposedException)
         {

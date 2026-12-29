@@ -27,8 +27,8 @@ public interface IVideoPlayer : IDisposable
     /// <exception cref="ArgumentException">The source is blank.</exception>
     /// <exception cref="IOException">The playback engine could not open the source.</exception>
     /// <exception cref="TimeoutException">The open exceeded the playback engine's deadline.</exception>
-    /// <exception cref="OperationCanceledException">The open was canceled.</exception>
-    /// <remarks>A failed open leaves the player unloaded once the operation has started.</remarks>
+    /// <exception cref="OperationCanceledException">The open was canceled or superseded by a newer open.</exception>
+    /// <remarks>A newer open cancels an earlier pending open. A failed open leaves the player unloaded once it has started.</remarks>
     Task LoadAsync(string file, CancellationToken cancellationToken = default);
 
     /// <summary>Starts or resumes playback of the loaded source.</summary>

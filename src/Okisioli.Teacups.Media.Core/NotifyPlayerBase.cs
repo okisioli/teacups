@@ -12,8 +12,11 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     private readonly ILogger<NotifyPlayerBase>? logger;
     private readonly Timer timer;
     private readonly SemaphoreSlim openGate = new(1, 1);
+    private readonly Lock requestLock = new();
     private readonly CancellationTokenSource disposal = new();
     private readonly CancellationToken disposalToken;
+    private CancellationTokenSource? activeOpen;
+    private long sourceVersion;
     private int disposed;
 
     /// <inheritdoc />
@@ -78,22 +81,40 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
     /// <inheritdoc />
     /// <remarks>The open has a 15-second deadline. Notifications can be raised on a background thread.</remarks>
-    public async Task LoadAsync(string file, CancellationToken cancellationToken = default)
+    public Task LoadAsync(string file, CancellationToken cancellationToken = default) =>
+        LoadAsync(file, cancellationToken, expectedVersion: null);
+
+    protected Task ReloadAsync(string file, long expectedVersion) =>
+        LoadAsync(file, CancellationToken.None, expectedVersion);
+
+    private async Task LoadAsync(string file, CancellationToken cancellationToken, long? expectedVersion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        cancellationToken.ThrowIfCancellationRequested();
 
         using var timeout = new CancellationTokenSource(OpenTimeout);
         using var open = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken, timeout.Token, disposalToken);
         var openToken = open.Token;
+        long version;
+        lock (requestLock)
+        {
+            if (expectedVersion.HasValue && expectedVersion.Value != sourceVersion)
+                return;
+
+            version = Interlocked.Increment(ref sourceVersion);
+            var previous = activeOpen;
+            activeOpen = open;
+            previous?.Cancel();
+        }
 
         Task? operation = null;
         try
         {
             await openGate.WaitAsync(openToken).ConfigureAwait(false);
             // Native cleanup may block after cancellation. Keep the gate until that cleanup finishes.
-            operation = Task.Run(() => OpenAndReleaseAsync(file, openToken));
+            operation = Task.Run(() => OpenAndReleaseAsync(file, version, openToken));
             await operation.WaitAsync(openToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (openToken.IsCancellationRequested)
@@ -103,11 +124,27 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
             cancellationToken.ThrowIfCancellationRequested();
             disposalToken.ThrowIfCancellationRequested();
+            if (!IsCurrentSource(version))
+                throw new OperationCanceledException("A newer media open superseded this request.", ex, openToken);
+
             throw new TimeoutException($"The media did not open within {OpenTimeout.TotalSeconds:g} seconds.", ex);
+        }
+        finally
+        {
+            lock (requestLock)
+            {
+                if (ReferenceEquals(activeOpen, open))
+                    activeOpen = null;
+            }
         }
     }
 
-    private async Task OpenAndReleaseAsync(string file, CancellationToken cancellationToken)
+    protected bool IsCurrentSource(long version) =>
+        Volatile.Read(ref sourceVersion) == version && !IsDisposed;
+
+    protected bool IsDisposed => Volatile.Read(ref disposed) != 0;
+
+    private async Task OpenAndReleaseAsync(string file, long version, CancellationToken cancellationToken)
     {
         try
         {
@@ -117,13 +154,18 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             isMediaLoaded = false;
             CurrentMediaDuration = 0;
 
-            CurrentMediaDuration = await OnLoadAsync(file, cancellationToken).ConfigureAwait(false);
-            isMediaLoaded = true;
+            var duration = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
+            lock (requestLock)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                CurrentMediaDuration = duration;
+                isMediaLoaded = true;
+            }
         }
         finally
         {
             openGate.Release();
-            if (Volatile.Read(ref disposed) == 0)
+            if (IsCurrentSource(version))
             {
                 OnPropertyChanged(nameof(IsPlaying));
                 OnPropertyChanged(nameof(IsMediaLoaded));
@@ -175,7 +217,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     /// <inheritdoc />
     public abstract void SetCrop(Point origin, Size size);
 
-    protected abstract Task<long> OnLoadAsync(string file, CancellationToken cancellationToken);
+    protected abstract Task<long> OnLoadAsync(string file, long version, CancellationToken cancellationToken);
     protected abstract void OnPlay();
     protected abstract void OnPause();
 
