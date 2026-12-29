@@ -13,7 +13,8 @@ namespace Okisioli.Teacups.Media.LibVLC;
 /// <summary>Adapts LibVLCSharp to the Teacups video playback contracts.</summary>
 public class VlcPlayerWrapper : NotifyPlayerBase
 {
-    private static VlcEngine libVlc = new();
+    // The engine is shared for the process lifetime. Each wrapper owns one native media player.
+    private static readonly VlcEngine libVlc = new();
 
     private readonly ILogger<VlcPlayerWrapper>? logger;
     private readonly ILogger<VlcEngine>? vlcLogger;
@@ -26,8 +27,14 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     /// <remarks>The wrapper owns this player. Detach the view before disposing the wrapper.</remarks>
     public MediaPlayer MediaPlayer { get; } = new(libVlc);
 
-    private VideoTrack? VideoTrack => MediaPlayer.Media?.Tracks
-        .FirstOrDefault(t => t.TrackType == TrackType.Video).Data.Video;
+    private VideoTrack? VideoTrack
+    {
+        get
+        {
+            using var media = MediaPlayer.Media;
+            return media?.Tracks.FirstOrDefault(track => track.TrackType == TrackType.Video).Data.Video;
+        }
+    }
 
     /// <summary>Creates a player using the consuming application's native LibVLC runtime.</summary>
     public VlcPlayerWrapper(ILoggerFactory? loggerFactory = null) : base(loggerFactory)
@@ -35,21 +42,15 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         logger = loggerFactory?.CreateLogger<VlcPlayerWrapper>();
         vlcLogger = loggerFactory?.CreateLogger<VlcEngine>();
 
-        libVlc.Log += LibVlc_Log;
-        MediaPlayer.EncounteredError += (_, _) =>
-        {
-            logger?.LogError("An unknown error occurred in VLC MediaPlayer during playback.");
-        };
+        if (vlcLogger is not null)
+            libVlc.Log += LibVlc_Log;
     }
 
     protected override async Task<OpenedPlayback> OnLoadAsync(string file, long version, CancellationToken cancellationToken)
     {
         try
         {
-            detachPlaybackEvents?.Invoke();
-            detachPlaybackEvents = null;
-            MediaPlayer.Stop();
-            MediaPlayer.Media = null;
+            CloseMedia();
             cancellationToken.ThrowIfCancellationRequested();
 
             // LibVLC has separate constructors for paths and locations. Neither requires a preflight.
@@ -102,12 +103,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             MediaPlayer.Stopped -= OnOpenFailed;
             MediaPlayer.EndReached -= OnOpenFailed;
             if (!opened)
-            {
-                detachPlaybackEvents?.Invoke();
-                detachPlaybackEvents = null;
-                MediaPlayer.Stop();
-                MediaPlayer.Media = null;
-            }
+                CloseMedia();
         }
 
         void OnPlaying(object? sender, EventArgs args) => playing.TrySetResult(true);
@@ -122,6 +118,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
 
     private Action SubscribeToPlayback(long version)
     {
+        var seekable = false;
         MediaPlayer.Playing += OnPlaying;
         MediaPlayer.Paused += OnPaused;
         MediaPlayer.Stopped += OnStopped;
@@ -146,7 +143,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         void OnPlaying(object? sender, EventArgs args)
         {
             if (State == PlaybackState.Ended)
-                UpdatePlayback(version, PlaybackState.Playing, time: 0, canSeek: MediaPlayer.IsSeekable);
+                UpdatePlayback(version, PlaybackState.Playing, time: 0, canSeek: Volatile.Read(ref seekable));
             else
                 UpdatePlayback(version, PlaybackState.Playing);
         }
@@ -156,7 +153,12 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         void OnError(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Failed);
         void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs args) => UpdatePlayback(version, time: args.Time);
         void OnLengthChanged(object? sender, MediaPlayerLengthChangedEventArgs args) => UpdatePlayback(version, duration: args.Length);
-        void OnSeekableChanged(object? sender, MediaPlayerSeekableChangedEventArgs args) => UpdatePlayback(version, canSeek: args.Seekable != 0);
+        void OnSeekableChanged(object? sender, MediaPlayerSeekableChangedEventArgs args)
+        {
+            var supported = args.Seekable != 0;
+            Volatile.Write(ref seekable, supported);
+            UpdatePlayback(version, canSeek: supported);
+        }
     }
 
     protected override void OnPlay()
@@ -191,7 +193,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
 
     private void LibVlc_Log(object? sender, LogEventArgs args)
     {
-        if (args.Level >= VlcLogVerbosity)
+        if (!IsDisposed && args.Level >= VlcLogLevel.Error)
         {
             vlcLogger?.Log(MapLogLevel(args.Level), args.Message);
         }
@@ -208,18 +210,25 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         }
     }
 
-#if DEBUG
-    private const VlcLogLevel VlcLogVerbosity = VlcLogLevel.Error;
-#else
-    private const VlcLogLevel VlcLogVerbosity = VlcLogLevel.Error;
-#endif
+    protected override void CloseMedia()
+    {
+        detachPlaybackEvents?.Invoke();
+        detachPlaybackEvents = null;
+        MediaPlayer.Stop();
+        MediaPlayer.Media = null;
+    }
 
     /// <inheritdoc />
     protected override void DisposePlayer()
     {
-        detachPlaybackEvents?.Invoke();
-        detachPlaybackEvents = null;
         libVlc.Log -= LibVlc_Log;
-        MediaPlayer.Dispose();
+        try
+        {
+            CloseMedia();
+        }
+        finally
+        {
+            MediaPlayer.Dispose();
+        }
     }
 }

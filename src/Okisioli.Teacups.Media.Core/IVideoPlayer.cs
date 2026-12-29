@@ -3,7 +3,7 @@ using System.Drawing;
 namespace Okisioli.Teacups.Media.Core;
 
 /// <summary>Controls playback of video from a local path or media URL.</summary>
-public interface IVideoPlayer : IDisposable
+public interface IVideoPlayer : IDisposable, IAsyncDisposable
 {
     /// <summary>Gets whether a source has been loaded successfully.</summary>
     bool IsMediaLoaded { get; }

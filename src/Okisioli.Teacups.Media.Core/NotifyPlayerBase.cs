@@ -16,6 +16,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     private CancellationTokenSource? activeOpen;
     private long sourceVersion;
     private int disposed;
+    private Task? disposalTask;
     private PlaybackSnapshot playback = new(PlaybackState.Empty);
     private readonly Queue<PlaybackChange> playbackChanges = new();
     private bool notifying;
@@ -136,23 +137,31 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
     private async Task OpenAndReleaseAsync(string file, long version, CancellationToken cancellationToken)
     {
-        OpenedPlayback opened;
+        var committed = false;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            opened = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
-            openGate.Release();
-            throw;
-        }
+            var opened = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
+            lock (requestLock)
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    openGate.Release();
+                    committed = true;
+                    SetPlayback(new(PlaybackState.Paused, opened.Time, opened.Duration, opened.CanSeek), version);
+                }
+            }
 
-        lock (requestLock)
+            if (!committed)
+            {
+                CloseMedia();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
+        finally
         {
-            openGate.Release();
-            cancellationToken.ThrowIfCancellationRequested();
-            SetPlayback(new(PlaybackState.Paused, opened.Time, opened.Duration, opened.CanSeek), version);
+            if (!committed)
+                openGate.Release();
         }
     }
 
@@ -219,7 +228,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             if (playback.State == PlaybackState.Ended && state is not (PlaybackState.Playing or PlaybackState.Failed))
                 return;
 
-            var next = state switch
+            PlaybackSnapshot next = state switch
             {
                 PlaybackState.Failed => new(PlaybackState.Failed),
                 PlaybackState.Ended => playback with
@@ -306,13 +315,30 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        if (Interlocked.Exchange(ref disposed, 1) != 0)
-            return;
+    /// <remarks>Use <see cref="DisposeAsync"/> to avoid blocking while the engine shuts down.</remarks>
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
+    {
+        lock (requestLock)
+        {
+            if (disposalTask is null)
+            {
+                Volatile.Write(ref disposed, 1);
+                Volatile.Write(ref playback, new(PlaybackState.Empty));
+                playbackChanges.Clear();
+                disposalTask = Task.Run(DisposeAndReleaseAsync);
+            }
+
+            return new ValueTask(disposalTask);
+        }
+    }
+
+    private async Task DisposeAndReleaseAsync()
+    {
         disposal.Cancel();
-        openGate.Wait();
+        await openGate.WaitAsync().ConfigureAwait(false);
         try
         {
             DisposePlayer();
@@ -324,5 +350,6 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         }
     }
 
+    protected abstract void CloseMedia();
     protected abstract void DisposePlayer();
 }
