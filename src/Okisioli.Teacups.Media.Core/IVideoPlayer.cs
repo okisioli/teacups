@@ -1,12 +1,11 @@
-using System.ComponentModel;
 using System.Drawing;
 
 namespace Okisioli.Teacups.Media.Core;
 
-/// <summary>Controls playback of a local video file.</summary>
+/// <summary>Controls playback of video from a local path or media URL.</summary>
 public interface IVideoPlayer : IDisposable
 {
-    /// <summary>Gets whether a file has been loaded successfully.</summary>
+    /// <summary>Gets whether a source has been loaded successfully.</summary>
     bool IsMediaLoaded { get; }
     /// <summary>Gets the loaded media duration in milliseconds.</summary>
     long CurrentMediaDuration { get; }
@@ -15,10 +14,24 @@ public interface IVideoPlayer : IDisposable
     /// <summary>Gets the wrapper's current playing state.</summary>
     bool IsPlaying { get; }
 
-    // TODO make async
-    /// <summary>Loads a local file synchronously and prepares it for playback.</summary>
+    /// <summary>Loads a local path or media URL and prepares it for playback.</summary>
+    /// <param name="file">The local path or media URL to open.</param>
+    /// <exception cref="ArgumentException">The source is blank.</exception>
+    /// <exception cref="IOException">The playback engine could not open the source.</exception>
+    /// <exception cref="TimeoutException">The open exceeded the playback engine's deadline.</exception>
     void Load(string file);
-    /// <summary>Starts or resumes playback of the loaded file.</summary>
+
+    /// <summary>Asynchronously loads a local path or media URL and prepares it for playback.</summary>
+    /// <param name="file">The local path or media URL to open.</param>
+    /// <param name="cancellationToken">Cancels the open operation.</param>
+    /// <exception cref="ArgumentException">The source is blank.</exception>
+    /// <exception cref="IOException">The playback engine could not open the source.</exception>
+    /// <exception cref="TimeoutException">The open exceeded the playback engine's deadline.</exception>
+    /// <exception cref="OperationCanceledException">The open was canceled.</exception>
+    /// <remarks>A failed open leaves the player unloaded once the operation has started.</remarks>
+    Task LoadAsync(string file, CancellationToken cancellationToken = default);
+
+    /// <summary>Starts or resumes playback of the loaded source.</summary>
     void Play();
     /// <summary>Pauses playback if it is active.</summary>
     void Pause();

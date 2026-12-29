@@ -8,8 +8,13 @@ namespace Okisioli.Teacups.Media.Core;
 /// <summary>Provides shared playback state and property notifications.</summary>
 public abstract class NotifyPlayerBase : INotifyPlayer
 {
+    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
     private readonly ILogger<NotifyPlayerBase>? logger;
     private readonly Timer timer;
+    private readonly SemaphoreSlim openGate = new(1, 1);
+    private readonly CancellationTokenSource disposal = new();
+    private readonly CancellationToken disposalToken;
+    private int disposed;
 
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -18,21 +23,11 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
     private bool isMediaLoaded;
     /// <inheritdoc />
-    public bool IsMediaLoaded
-    {
-        get => isMediaLoaded;
-        private set
-        {
-            isMediaLoaded = value;
-            OnPropertyChanged(nameof(IVideoPlayer.IsMediaLoaded));
-            OnPropertyChanged(nameof(IVideoPlayer.CurrentMediaDuration));
-        }
-    }
+    public bool IsMediaLoaded => isMediaLoaded;
 
     /// <inheritdoc />
     public long CurrentMediaDuration { get; private set; }
 
-    protected abstract long GetCurrentMediaDuration();
 
     private bool isPlaying;
     /// <inheritdoc />
@@ -62,6 +57,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
     protected NotifyPlayerBase()
     {
+        disposalToken = disposal.Token;
         // TODO make the running Timer optional
         // only instantiate if an interval parameter has been passed to ctor
         timer = new Timer();
@@ -77,27 +73,69 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     /// <inheritdoc />
     public void Load(string file)
     {
-        logger?.LogDebug($"Loading file '{file}'.");
+        LoadAsync(file).GetAwaiter().GetResult();
+    }
 
-        if (!File.Exists(file))
-            throw new FileNotFoundException(file);
+    /// <inheritdoc />
+    /// <remarks>The open has a 15-second deadline. Notifications can be raised on a background thread.</remarks>
+    public async Task LoadAsync(string file, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
 
-        bool success = OnLoad(file); // TODO try/catch loading error
+        using var timeout = new CancellationTokenSource(OpenTimeout);
+        using var open = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, timeout.Token, disposalToken);
+        var openToken = open.Token;
 
-        if (success)
+        Task? operation = null;
+        try
         {
-            IsPlaying = false;
-            IsMediaLoaded = true;
-            CurrentMediaDuration = GetCurrentMediaDuration();
-            logger?.LogDebug($"Media duration detected as {CurrentMediaDuration} ms.");
+            await openGate.WaitAsync(openToken).ConfigureAwait(false);
+            // Native cleanup may block after cancellation. Keep the gate until that cleanup finishes.
+            operation = Task.Run(() => OpenAndReleaseAsync(file, openToken));
+            await operation.WaitAsync(openToken).ConfigureAwait(false);
         }
-        else
+        catch (OperationCanceledException ex) when (openToken.IsCancellationRequested)
         {
-            IsMediaLoaded = false;
+            if (operation is not null)
+                _ = ObserveOpenCompletionAsync(operation);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            disposalToken.ThrowIfCancellationRequested();
+            throw new TimeoutException($"The media did not open within {OpenTimeout.TotalSeconds:g} seconds.", ex);
+        }
+    }
+
+    private async Task OpenAndReleaseAsync(string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            timer.Stop();
+            isPlaying = false;
+            isMediaLoaded = false;
             CurrentMediaDuration = 0;
-            logger?.LogError($"Unable to parse or play the provided file..");
-            throw new InvalidDataException("Unable to parse or play the provided file.");
+
+            CurrentMediaDuration = await OnLoadAsync(file, cancellationToken).ConfigureAwait(false);
+            isMediaLoaded = true;
         }
+        finally
+        {
+            openGate.Release();
+            if (Volatile.Read(ref disposed) == 0)
+            {
+                OnPropertyChanged(nameof(IsPlaying));
+                OnPropertyChanged(nameof(IsMediaLoaded));
+                OnPropertyChanged(nameof(CurrentMediaDuration));
+                OnPropertyChanged(nameof(CurrentTime));
+            }
+        }
+    }
+
+    private static async Task ObserveOpenCompletionAsync(Task operation)
+    {
+        await operation.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     /// <inheritdoc />
@@ -137,7 +175,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     /// <inheritdoc />
     public abstract void SetCrop(Point origin, Size size);
 
-    protected abstract bool OnLoad(string file);
+    protected abstract Task<long> OnLoadAsync(string file, CancellationToken cancellationToken);
     protected abstract void OnPlay();
     protected abstract void OnPause();
 
@@ -154,5 +192,24 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     }
 
     /// <inheritdoc />
-    public abstract void Dispose();
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+            return;
+
+        disposal.Cancel();
+        openGate.Wait();
+        try
+        {
+            timer.Dispose();
+            DisposePlayer();
+        }
+        finally
+        {
+            disposal.Dispose();
+            openGate.Release();
+        }
+    }
+
+    protected abstract void DisposePlayer();
 }
