@@ -30,7 +30,7 @@ builder.Services.AddPrompts(prompts => prompts
 ### Getting the prompts
 
 ```csharp
-public class MyClass() 
+public class MyClass
 {
    public MyClass(IPromptProvider promptProvider)
    {
