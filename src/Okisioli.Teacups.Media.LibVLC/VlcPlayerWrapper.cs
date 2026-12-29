@@ -169,7 +169,13 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         MediaPlayer.SetPause(true);
     }
 
-    protected override void OnSeek(long time) => MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(time));
+    protected override void OnSeek(long version, long time)
+    {
+        MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(time));
+        // LibVLC can update its clock without sending a time event while paused.
+        if (MediaPlayer.State == VLCState.Paused)
+            UpdatePlayback(version, time: MediaPlayer.Time);
+    }
 
     /// <inheritdoc />
     public override void SetCrop(Point origin, Size size) => WithLoadedPlayer(() =>

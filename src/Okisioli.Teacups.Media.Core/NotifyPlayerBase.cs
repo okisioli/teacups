@@ -55,10 +55,10 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     public long CurrentTime
     {
         get => Volatile.Read(ref playback).Time;
-        set => WithLoadedPlayer(() =>
+        set => WithLoadedPlayer(version =>
         {
             if (CanSeek)
-                OnSeek(Math.Max(value, 0));
+                OnSeek(version, Math.Max(value, 0));
         });
     }
 
@@ -193,15 +193,25 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             OnPause();
     });
 
-    protected void WithLoadedPlayer(Action action)
+    protected void WithLoadedPlayer(Action action) => WithLoadedPlayer(_ => action());
+
+    private void WithLoadedPlayer(Action<long> action)
     {
         if (IsDisposed || !openGate.Wait(0))
             return;
 
         try
         {
-            if (!IsDisposed && IsMediaLoaded)
-                action();
+            long version;
+            lock (requestLock)
+            {
+                if (IsDisposed || !playback.IsLoaded)
+                    return;
+
+                version = sourceVersion;
+            }
+
+            action(version);
         }
         finally
         {
@@ -215,7 +225,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     protected abstract Task<OpenedPlayback> OnLoadAsync(string file, long version, CancellationToken cancellationToken);
     protected abstract void OnPlay();
     protected abstract void OnPause();
-    protected abstract void OnSeek(long time);
+    protected abstract void OnSeek(long version, long time);
 
     protected void UpdatePlayback(long version, PlaybackState? state = null, long? time = null,
         long? duration = null, bool? canSeek = null)
