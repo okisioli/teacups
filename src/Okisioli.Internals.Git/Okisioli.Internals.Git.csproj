@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Internals.Git</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Local Git discovery and queries maintained for Buildup and related tools.</Description>
+    <PackageReleaseNotes>Initial release with checkout discovery, working-tree and metadata queries, and ignored-path queries.</PackageReleaseNotes>
+  </PropertyGroup>
+</Project>
