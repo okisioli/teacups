@@ -2,6 +2,8 @@ using System.Drawing;
 using LibVLCSharp.Shared;
 using Microsoft.Extensions.Logging;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
+using VlcEngine = LibVLCSharp.Shared.LibVLC;
+using VlcMedia = LibVLCSharp.Shared.Media;
 using VlcLogLevel = LibVLCSharp.Shared.LogLevel;
 
 using Okisioli.Teacups.Media.Core;
@@ -11,10 +13,10 @@ namespace Okisioli.Teacups.Media.LibVLC;
 /// <summary>Adapts LibVLCSharp to the Teacups video playback contracts.</summary>
 public class VlcPlayerWrapper : NotifyPlayerBase
 {
-    private static LibVLC libVlc = new();
+    private static VlcEngine libVlc = new();
 
     private readonly ILogger<VlcPlayerWrapper>? logger;
-    private readonly ILogger<LibVLC>? vlcLogger;
+    private readonly ILogger<VlcEngine>? vlcLogger;
 
     private Point cropTopLeft;
     private Point cropBottomRight;
@@ -30,7 +32,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
     public VlcPlayerWrapper(ILoggerFactory? loggerFactory = null) : base(loggerFactory)
     {
         logger = loggerFactory?.CreateLogger<VlcPlayerWrapper>();
-        vlcLogger = loggerFactory?.CreateLogger<LibVLC>();
+        vlcLogger = loggerFactory?.CreateLogger<VlcEngine>();
 
         libVlc.Log += LibVlc_Log;
         MediaPlayer.EndReached += MediaPlayer_EndReached;
@@ -62,21 +64,21 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         // NOTE: no need to call Dispose, MediaPlayer.Media setter
         // already disposes previous media, if any
 
-        var media = new Media(libVlc, new Uri(file));
+        var media = new VlcMedia(libVlc, new Uri(file));
         media.Parse().Wait();
         logger?.LogDebug($"File successfully parsed.");
 
         var tcs = new TaskCompletionSource<bool>();
         MediaPlayer.Media = media;
-        MediaPlayer.Media.StateChanged += Media_StateChanged;
-        MediaPlayer.Media.StateChanged += OnOpeningFinished;
+        MediaPlayer.Media!.StateChanged += Media_StateChanged;
+        MediaPlayer.Media!.StateChanged += OnOpeningFinished;
 
         // now we must force VLC to try start playing the file,
         // otherwise we can't show the first frame, only black screen
         MediaPlayer.Play();
         tcs.Task.Wait();
         logger?.LogDebug("Media finished loading and ready for playback.");
-        MediaPlayer.Media.StateChanged -= OnOpeningFinished;
+        MediaPlayer.Media!.StateChanged -= OnOpeningFinished;
         bool success = tcs.Task.Result;
 
         // TODO this weird hack allows us to seek to custom position right after load
@@ -145,7 +147,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         ThreadPool.QueueUserWorkItem(_ =>
         {
             OnMediaEndReached();
-            OnLoad(MediaPlayer.Media.Mrl);
+            OnLoad(MediaPlayer.Media!.Mrl);
         });
     }
 

@@ -10,7 +10,6 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 {
     private readonly ILogger<NotifyPlayerBase>? logger;
     private readonly Timer timer;
-    private long currentTime;
 
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
