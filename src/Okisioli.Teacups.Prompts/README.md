@@ -1,17 +1,21 @@
-# Okisioli.Teacups.Prompts
+# Teacups.Prompts
 
 Load version-controlled Markdown prompts at startup and inject `IPromptProvider` wherever you need the original text.
 
-Keep the Markdown files in the consuming project and embed them in its assembly. In the consuming `.csproj`, replace any entries that copy these prompts to the build or publish directories with embedded resources.
+## Usage
+
+### Set up
+
+Keep the Markdown files in the consuming project and embed them in its assembly.
 
 ```xml
 <ItemGroup>
-  <EmbeddedResource Include="Prompts/translation.md" LogicalName="Prompts/translation.md" />
-  <EmbeddedResource Include="Prompts/editorial-review.md" LogicalName="Prompts/editorial-review.md" />
+  <EmbeddedResource Include="Prompts/*.md"
+                    LogicalName="Prompts/%(Filename)%(Extension)" />
 </ItemGroup>
 ```
 
-In the consuming app's `Program.cs`, pass the assembly containing the prompts to `AddPrompts` and register each prompt using its exact `LogicalName`.
+In the consuming app's `Program.cs` (or wherever your services setup logic lives), pass the assembly containing the prompts to `AddPrompts` and register each prompt using its exact `LogicalName`.
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
@@ -23,4 +27,19 @@ builder.Services.AddPrompts(prompts => prompts
     assembly: typeof(Program).Assembly);
 ```
 
-Call `promptProvider.Get("translation")` or `promptProvider.Get("review")` to retrieve the text. Keys are case-insensitive. Missing resources and duplicate keys surface during startup. Embedded prompts can be extracted by anyone with access to the assembly.
+### Getting the prompts
+
+```csharp
+public class MyClass() 
+{
+   public MyClass(IPromptProvider promptProvider)
+   {
+     var translationPrompt = promptProvider.Get("translation");
+     var reviewPrompt = promptProvider.Get("review");
+     // ...
+   } 
+}
+```
+
+- Missing resources and duplicate keys surface during startup
+- Keys are case-insensitive
