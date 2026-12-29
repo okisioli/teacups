@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Okisioli.Internals.Git/Okisioli.Internals.Git.csproj" />
     <Project Path="src/Okisioli.Teacups.Core/Okisioli.Teacups.Core.csproj" />
     <Project Path="src/Okisioli.Teacups.Prompts/Okisioli.Teacups.Prompts.csproj" />
     <Project Path="src/Okisioli.Teacups.System/Okisioli.Teacups.System.csproj" />
