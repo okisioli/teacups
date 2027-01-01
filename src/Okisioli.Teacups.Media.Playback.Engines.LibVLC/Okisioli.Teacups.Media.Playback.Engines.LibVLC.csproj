@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageId>Okisioli.Teacups.Media.Playback.Engines.LibVLC</PackageId>
-    <Version>0.3.0</Version>
+    <PackageId>Okisioli.Teacups.Media.Playback.LibVLC</PackageId>
+    <Version>0.4.0</Version>
     <Description>LibVLCSharp engine for Teacups media playback.</Description>
-    <PackageReleaseNotes>Breaking: replaces Media.LibVLC and references the renamed Media.Playback package.</PackageReleaseNotes>
+    <PackageReleaseNotes>Breaking: the NuGet package ID changes to Okisioli.Teacups.Media.Playback.LibVLC.</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="LibVLCSharp" />

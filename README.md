@@ -38,7 +38,7 @@ Even though an agent could roll any of these in seconds, I don't want to keep pr
 | [Okisioli.Teacups.Media.Processing](src/Okisioli.Teacups.Media.Processing) | FFmpeg audio extraction and subtitle file conversion. |
 | [Okisioli.Teacups.Media.Downloads](src/Okisioli.Teacups.Media.Downloads) | Video downloading through yt-dlp. |
 | [Okisioli.Teacups.Media.Playback](src/Okisioli.Teacups.Media.Playback) | Framework-independent video playback contracts and standalone subtitle playback. |
-| [Okisioli.Teacups.Media.Playback.Engines.LibVLC](src/Okisioli.Teacups.Media.Playback.Engines.LibVLC) | LibVLCSharp video playback. Supply the native LibVLC runtime in the consuming app. |
+| [Okisioli.Teacups.Media.Playback.LibVLC](src/Okisioli.Teacups.Media.Playback.Engines.LibVLC) | LibVLCSharp video playback. Supply the native LibVLC runtime in the consuming app. |
 
 ## Templates
 
