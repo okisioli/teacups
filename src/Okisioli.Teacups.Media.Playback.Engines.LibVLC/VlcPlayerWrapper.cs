@@ -6,9 +6,9 @@ using VlcEngine = LibVLCSharp.Shared.LibVLC;
 using VlcMedia = LibVLCSharp.Shared.Media;
 using VlcLogLevel = LibVLCSharp.Shared.LogLevel;
 
-using Okisioli.Teacups.Media.Core;
+using Okisioli.Teacups.Media.Playback;
 
-namespace Okisioli.Teacups.Media.LibVLC;
+namespace Okisioli.Teacups.Media.Playback.Engines.LibVLC;
 
 /// <summary>Adapts LibVLCSharp to the Teacups video playback contracts.</summary>
 public class VlcPlayerWrapper : NotifyPlayerBase

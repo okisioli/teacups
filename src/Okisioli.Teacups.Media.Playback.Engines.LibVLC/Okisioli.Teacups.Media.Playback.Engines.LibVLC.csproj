@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Media.Playback.Engines.LibVLC</PackageId>
+    <Version>0.3.0</Version>
+    <Description>LibVLCSharp engine for Teacups media playback.</Description>
+    <PackageReleaseNotes>Breaking: replaces Media.LibVLC and references the renamed Media.Playback package.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LibVLCSharp" />
+    <ProjectReference Include="../Okisioli.Teacups.Media.Playback/Okisioli.Teacups.Media.Playback.csproj" />
+  </ItemGroup>
+</Project>

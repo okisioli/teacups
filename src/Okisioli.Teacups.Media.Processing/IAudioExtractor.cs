@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Media.Abstractions;
+namespace Okisioli.Teacups.Media.Processing;
 
 /// <summary>Extracts audio from a local media file by copying the audio stream.</summary>
 public interface IAudioExtractor

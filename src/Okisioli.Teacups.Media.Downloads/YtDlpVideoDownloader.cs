@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Okisioli.Teacups.Media.Abstractions;
-
-namespace Okisioli.Teacups.Media;
+namespace Okisioli.Teacups.Media.Downloads;
 
 /// <inheritdoc />
 public sealed class YtDlpVideoDownloader : IVideoDownloader

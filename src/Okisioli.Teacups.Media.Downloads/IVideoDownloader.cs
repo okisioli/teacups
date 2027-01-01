@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Media.Abstractions;
+namespace Okisioli.Teacups.Media.Downloads;
 
 /// <summary>Downloads a single video from a URL as MP4.</summary>
 public interface IVideoDownloader

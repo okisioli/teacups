@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Media.Core;
+namespace Okisioli.Teacups.Media.Playback;
 
 /// <summary>Provides the backend player owned by a playback wrapper.</summary>
 public interface INativePlayerProvider<out TPlayer>

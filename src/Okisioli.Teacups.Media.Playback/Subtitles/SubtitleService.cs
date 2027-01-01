@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 
-namespace Okisioli.Teacups.Media.Subs;
+namespace Okisioli.Teacups.Media.Playback.Subtitles;
 
 public sealed class SubtitleService : ISubtitleService
 {

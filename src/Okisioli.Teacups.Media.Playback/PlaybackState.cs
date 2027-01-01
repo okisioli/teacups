@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Media.Core;
+namespace Okisioli.Teacups.Media.Playback;
 
 /// <summary>Describes the current state of a video player.</summary>
 public enum PlaybackState

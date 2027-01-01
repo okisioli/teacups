@@ -8,11 +8,10 @@
     <Project Path="src/Okisioli.Teacups.Sharing/Okisioli.Teacups.Sharing.csproj" />
     <Project Path="src/Okisioli.Teacups.Store/Okisioli.Teacups.Store.csproj" />
     <Project Path="src/Okisioli.Teacups.Store.Maui/Okisioli.Teacups.Store.Maui.csproj" />
-    <Project Path="src/Okisioli.Teacups.Media/Okisioli.Teacups.Media.csproj" />
-    <Project Path="src/Okisioli.Teacups.Media.Abstractions/Okisioli.Teacups.Media.Abstractions.csproj" />
-    <Project Path="src/Okisioli.Teacups.Media.Core/Okisioli.Teacups.Media.Core.csproj" />
-    <Project Path="src/Okisioli.Teacups.Media.LibVLC/Okisioli.Teacups.Media.LibVLC.csproj" />
-    <Project Path="src/Okisioli.Teacups.Media.Subs/Okisioli.Teacups.Media.Subs.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media.Processing/Okisioli.Teacups.Media.Processing.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media.Downloads/Okisioli.Teacups.Media.Downloads.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media.Playback/Okisioli.Teacups.Media.Playback.csproj" />
+    <Project Path="src/Okisioli.Teacups.Media.Playback.Engines.LibVLC/Okisioli.Teacups.Media.Playback.Engines.LibVLC.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth.Supabase/Okisioli.Teacups.Auth.Supabase.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth/Okisioli.Teacups.Auth.csproj" />
     <Project Path="src/Okisioli.Teacups.Auth.Cookies/Okisioli.Teacups.Auth.Cookies.csproj" />

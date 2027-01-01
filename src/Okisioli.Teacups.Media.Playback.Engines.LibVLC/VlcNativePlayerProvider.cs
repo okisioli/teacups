@@ -1,8 +1,8 @@
 using LibVLCSharp.Shared;
 
-using Okisioli.Teacups.Media.Core;
+using Okisioli.Teacups.Media.Playback;
 
-namespace Okisioli.Teacups.Media.LibVLC;
+namespace Okisioli.Teacups.Media.Playback.Engines.LibVLC;
 
 /// <summary>Provides access to the LibVLCSharp player owned by a VLC wrapper.</summary>
 public class VlcNativePlayerProvider : INativePlayerProvider<MediaPlayer>

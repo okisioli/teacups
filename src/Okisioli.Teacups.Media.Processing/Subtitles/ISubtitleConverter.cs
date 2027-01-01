@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Media.Abstractions;
+namespace Okisioli.Teacups.Media.Processing.Subtitles;
 
 /// <summary>Converts local SubRip subtitles to WebVTT.</summary>
 public interface ISubtitleConverter

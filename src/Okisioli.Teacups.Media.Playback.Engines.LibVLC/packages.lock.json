@@ -8,7 +8,7 @@
         "resolved": "3.10.2",
         "contentHash": "WNLHBIK5QcOH0kNGBGupKC9Ds3hksPthHyp6ueE8zG5Hy/6EBwAU0BbMqukBCdLatCOY+V9DYHDwSVSXSmPGSA=="
       },
-      "okisioli.teacups.media.core": {
+      "okisioli.teacups.media.playback": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.0, )"

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Media.Processing</PackageId>
+    <Version>0.2.0</Version>
+    <Description>FFmpeg audio extraction and subtitle file conversion.</Description>
+    <PackageReleaseNotes>Breaking: replaces Media and Media.Abstractions for processing. Audio extraction uses Media.Processing and subtitle file conversion uses Media.Processing.Subtitles.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/MediaProcess.cs" Link="MediaProcess.cs" />
+  </ItemGroup>
+</Project>
