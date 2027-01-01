@@ -4,9 +4,5 @@
     <Version>0.2.0</Version>
     <Description>Spotify account connections via OAuth for .NET desktop, mobile, and server applications.</Description>
     <PackageReleaseNotes>Add authorization code with PKCE for public clients.</PackageReleaseNotes>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
-  <ItemGroup>
-    <None Update="README.md" Pack="true" PackagePath="/" />
-  </ItemGroup>
 </Project>
