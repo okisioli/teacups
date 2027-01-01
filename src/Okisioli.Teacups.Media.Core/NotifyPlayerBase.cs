@@ -27,7 +27,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         public bool IsLoaded => State is PlaybackState.Paused or PlaybackState.Playing or PlaybackState.Stopped or PlaybackState.Ended;
     }
 
-    private sealed record PlaybackChange(long Version, PlaybackSnapshot Before, PlaybackSnapshot After);
+    private sealed record PlaybackChange(long Version, PlaybackSnapshot Before, PlaybackSnapshot After, bool RefreshSource);
 
     /// <summary>Playback values reported by the engine when a source becomes ready.</summary>
     protected readonly record struct OpenedPlayback(long Time, long Duration, bool CanSeek);
@@ -145,7 +145,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 Volatile.Write(ref sourceVersion, version);
-                SetPlayback(new(PlaybackState.Opening), version);
+                SetPlayback(new(PlaybackState.Opening), version, refreshSource: true);
             }
 
             var opened = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
@@ -266,14 +266,15 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         }
     }
 
-    private void SetPlayback(PlaybackSnapshot next, long version)
+    private void SetPlayback(PlaybackSnapshot next, long version, bool refreshSource = false)
     {
         var previous = playback;
-        if (previous == next)
+        // A new source can invalidate queued changes that bindings have not read yet.
+        if (!refreshSource && previous == next)
             return;
 
         Volatile.Write(ref playback, next);
-        playbackChanges.Enqueue(new(version, previous, next));
+        playbackChanges.Enqueue(new(version, previous, next, refreshSource));
         if (!notifying)
         {
             notifying = true;
@@ -310,7 +311,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
             void Notify(string property, bool changed)
             {
-                if (changed)
+                if (changed || change.RefreshSource)
                     Publish(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property)));
             }
 
