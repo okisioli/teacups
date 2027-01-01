@@ -8,37 +8,7 @@ Even though an agent could roll any of these in seconds, I don't want to keep pr
 
 ## Packages
 
-### General functionality
-
-| Package | Purpose |
-| --- | --- |
-| [Okisioli.Teacups.Core](src/Okisioli.Teacups.Core) | Platform-neutral helpers for .NET applications. |
-| [Okisioli.Teacups.Prompts](src/Okisioli.Teacups.Prompts) | Startup loading and keyed lookup for Markdown prompts. |
-| [Okisioli.Teacups.Sharing](src/Okisioli.Teacups.Sharing) | Generation of short public IDs and readable random codes. |
-| [Okisioli.Teacups.System](src/Okisioli.Teacups.System) | System and process utilities. |
-| [Okisioli.Teacups.System.Windows](src/Okisioli.Teacups.System.Windows) | Native Windows window utilities for `net10.0-windows`. |
-| [Okisioli.Teacups.Templates](templates) | .NET project templates, including Basic Library. |
-
-### Accounts and auth
-
-| Package | Purpose |
-| --- | --- |
-| [Okisioli.Teacups.Auth](src/Okisioli.Teacups.Auth) | Provider-neutral authentication contracts. |
-| [Okisioli.Teacups.Auth.Cookies](src/Okisioli.Teacups.Auth.Cookies) | Cookie-based authentication for ASP.NET Core. |
-| [Okisioli.Teacups.Auth.Supabase](src/Okisioli.Teacups.Auth.Supabase) | Supabase authentication for .NET applications. |
-| [Okisioli.Teacups.Connect.GitHub](src/Okisioli.Teacups.Connect.GitHub) | GitHub account connections via OAuth and the GitHub CLI. |
-| [Okisioli.Teacups.Connect.Spotify](src/Okisioli.Teacups.Connect.Spotify) | Spotify account connections via OAuth for desktop, mobile, and server apps. |
-| [Okisioli.Teacups.Store](src/Okisioli.Teacups.Store) | Provider-neutral contracts for secure key-value storage. |
-| [Okisioli.Teacups.Store.Maui](src/Okisioli.Teacups.Store.Maui) | Secure key-value storage backed by .NET MAUI. |
-
-### Media
-
-| Package | Purpose |
-| --- | --- |
-| [Okisioli.Teacups.Media.Processing](src/Okisioli.Teacups.Media.Processing) | FFmpeg audio extraction and subtitle file conversion. |
-| [Okisioli.Teacups.Media.Downloads](src/Okisioli.Teacups.Media.Downloads) | Video downloading through yt-dlp. |
-| [Okisioli.Teacups.Media.Playback](src/Okisioli.Teacups.Media.Playback) | Framework-independent video playback contracts and standalone subtitle playback. |
-| [Okisioli.Teacups.Media.Playback.LibVLC](src/Okisioli.Teacups.Media.Playback.Engines.LibVLC) | LibVLCSharp video playback. Supply the native LibVLC runtime in the consuming app. |
+See the [package list in the wiki](https://github.com/okisioli/teacups/wiki/Home#packages).
 
 ## Templates
 
