@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>Okisioli.Teacups.Media.LibVLC</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Description>LibVLCSharp implementation of Teacups video playback.</Description>
-    <PackageReleaseNotes>Initial port of the MediaPlayback library to Teacups.</PackageReleaseNotes>
+    <PackageReleaseNotes>Playback lifecycle bugfixes.</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="LibVLCSharp" />
