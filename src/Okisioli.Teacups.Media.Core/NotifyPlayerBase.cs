@@ -14,6 +14,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     private readonly CancellationTokenSource disposal = new();
     private readonly CancellationToken disposalToken;
     private CancellationTokenSource? activeOpen;
+    private long requestVersion;
     private long sourceVersion;
     private int disposed;
     private Task? disposalTask;
@@ -87,10 +88,9 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         lock (requestLock)
         {
             openToken.ThrowIfCancellationRequested();
-            version = Interlocked.Increment(ref sourceVersion);
+            version = Interlocked.Increment(ref requestVersion);
             var previous = activeOpen;
             activeOpen = open;
-            SetPlayback(new(PlaybackState.Opening), version);
             previous?.Cancel();
         }
 
@@ -110,7 +110,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             SetOpenFailure(version, timeout.IsCancellationRequested ? PlaybackState.Failed : PlaybackState.Empty);
             cancellationToken.ThrowIfCancellationRequested();
             disposalToken.ThrowIfCancellationRequested();
-            if (!IsCurrentSource(version))
+            if (Volatile.Read(ref requestVersion) != version)
                 throw new OperationCanceledException("A newer media open superseded this request.", ex, openToken);
 
             throw new TimeoutException($"The media did not open within {OpenTimeout.TotalSeconds:g} seconds.", ex);
@@ -140,7 +140,14 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         var committed = false;
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            // Until this worker owns the engine, the previous source remains active.
+            lock (requestLock)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Volatile.Write(ref sourceVersion, version);
+                SetPlayback(new(PlaybackState.Opening), version);
+            }
+
             var opened = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
             lock (requestLock)
             {
