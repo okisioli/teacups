@@ -35,11 +35,10 @@ Even though an agent could roll any of these in seconds, I don't want to keep pr
 
 | Package | Purpose |
 | --- | --- |
-| [Okisioli.Teacups.Media](src/Okisioli.Teacups.Media) | FFmpeg audio extraction and subtitle conversion, plus yt-dlp video downloads. |
-| [Okisioli.Teacups.Media.Abstractions](src/Okisioli.Teacups.Media.Abstractions) | Contracts for audio extraction, subtitle conversion, and video downloads. |
-| [Okisioli.Teacups.Media.Core](src/Okisioli.Teacups.Media.Core) | Framework-independent contracts and notifications for video playback from paths and URLs. |
-| [Okisioli.Teacups.Media.LibVLC](src/Okisioli.Teacups.Media.LibVLC) | LibVLCSharp video playback. Supply the native LibVLC runtime in the consuming app. |
-| [Okisioli.Teacups.Media.Subs](src/Okisioli.Teacups.Media.Subs) | Framework-independent subtitle loading and playback. |
+| [Okisioli.Teacups.Media.Processing](src/Okisioli.Teacups.Media.Processing) | FFmpeg audio extraction and subtitle file conversion. |
+| [Okisioli.Teacups.Media.Downloads](src/Okisioli.Teacups.Media.Downloads) | Video downloading through yt-dlp. |
+| [Okisioli.Teacups.Media.Playback](src/Okisioli.Teacups.Media.Playback) | Framework-independent video playback contracts and standalone subtitle playback. |
+| [Okisioli.Teacups.Media.Playback.Engines.LibVLC](src/Okisioli.Teacups.Media.Playback.Engines.LibVLC) | LibVLCSharp video playback. Supply the native LibVLC runtime in the consuming app. |
 
 ## Templates
 

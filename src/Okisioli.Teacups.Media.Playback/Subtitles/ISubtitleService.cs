@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Media.Subs;
+namespace Okisioli.Teacups.Media.Playback.Subtitles;
 
 public interface ISubtitleService : IDisposable
 {

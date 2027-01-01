@@ -1,6 +1,6 @@
 using System.Drawing;
 
-namespace Okisioli.Teacups.Media.Core;
+namespace Okisioli.Teacups.Media.Playback;
 
 /// <summary>Controls playback of video from a local path or media URL.</summary>
 public interface IVideoPlayer : IDisposable, IAsyncDisposable

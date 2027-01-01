@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Okisioli.Teacups.Media.Downloads</PackageId>
+    <Version>0.2.0</Version>
+    <Description>Video downloading through yt-dlp.</Description>
+    <PackageReleaseNotes>Breaking: replaces Media and Media.Abstractions for video downloads. The downloader and its contract move to Media.Downloads.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/MediaProcess.cs" Link="MediaProcess.cs" />
+  </ItemGroup>
+</Project>

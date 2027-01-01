@@ -1,6 +1,4 @@
-using Okisioli.Teacups.Media.Abstractions;
-
-namespace Okisioli.Teacups.Media;
+namespace Okisioli.Teacups.Media.Processing.Subtitles;
 
 /// <inheritdoc />
 public sealed class FfmpegSubtitleConverter : ISubtitleConverter

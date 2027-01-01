@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Drawing;
 using Microsoft.Extensions.Logging;
 
-namespace Okisioli.Teacups.Media.Core;
+namespace Okisioli.Teacups.Media.Playback;
 
 /// <summary>Provides shared playback state and property notifications.</summary>
 public abstract class NotifyPlayerBase : INotifyPlayer

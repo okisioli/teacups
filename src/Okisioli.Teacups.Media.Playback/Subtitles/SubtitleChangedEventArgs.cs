@@ -1,4 +1,4 @@
-namespace Okisioli.Teacups.Media.Subs;
+namespace Okisioli.Teacups.Media.Playback.Subtitles;
 
 public sealed class SubtitleChangedEventArgs(string? text) : EventArgs
 {
