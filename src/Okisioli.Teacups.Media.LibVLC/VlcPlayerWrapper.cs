@@ -13,20 +13,26 @@ namespace Okisioli.Teacups.Media.LibVLC;
 /// <summary>Adapts LibVLCSharp to the Teacups video playback contracts.</summary>
 public class VlcPlayerWrapper : NotifyPlayerBase
 {
-    private static VlcEngine libVlc = new();
+    // The engine is shared for the process lifetime. Each wrapper owns one native media player.
+    private static readonly VlcEngine libVlc = new();
 
     private readonly ILogger<VlcPlayerWrapper>? logger;
     private readonly ILogger<VlcEngine>? vlcLogger;
 
-    private Point cropTopLeft;
-    private Point cropBottomRight;
+    private Action? detachPlaybackEvents;
 
     /// <summary>Gets the player for attachment to an application-provided video view.</summary>
     /// <remarks>The wrapper owns this player. Detach the view before disposing the wrapper.</remarks>
     public MediaPlayer MediaPlayer { get; } = new(libVlc);
 
-    private VideoTrack? VideoTrack => MediaPlayer.Media?.Tracks
-        .FirstOrDefault(t => t.TrackType == TrackType.Video).Data.Video;
+    private VideoTrack? VideoTrack
+    {
+        get
+        {
+            using var media = MediaPlayer.Media;
+            return media?.Tracks.FirstOrDefault(track => track.TrackType == TrackType.Video).Data.Video;
+        }
+    }
 
     /// <summary>Creates a player using the consuming application's native LibVLC runtime.</summary>
     public VlcPlayerWrapper(ILoggerFactory? loggerFactory = null) : base(loggerFactory)
@@ -34,81 +40,131 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         logger = loggerFactory?.CreateLogger<VlcPlayerWrapper>();
         vlcLogger = loggerFactory?.CreateLogger<VlcEngine>();
 
-        libVlc.Log += LibVlc_Log;
-        MediaPlayer.EndReached += MediaPlayer_EndReached;
-        MediaPlayer.EncounteredError += (_, _) =>
+        if (vlcLogger is not null)
+            libVlc.Log += LibVlc_Log;
+    }
+
+    protected override async Task<OpenedPlayback> OnLoadAsync(string file, long version, CancellationToken cancellationToken)
+    {
+        try
         {
-            logger?.LogError("An unknown error occurred in VLC MediaPlayer during playback.");
+            CloseMedia();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // LibVLC has separate constructors for paths and locations. Neither requires a preflight.
+            using var media = !Path.IsPathRooted(file) && Uri.TryCreate(file, UriKind.Absolute, out var location)
+                ? new VlcMedia(libVlc, location)
+                : new VlcMedia(libVlc, file, FromType.FromPath);
+            detachPlaybackEvents = SubscribeToPlayback(version);
+            return await OpenPausedAsync(media, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is VLCException or ArgumentException)
+        {
+            throw new IOException("LibVLC could not open the media source.", ex);
+        }
+    }
+
+    private async Task<OpenedPlayback> OpenPausedAsync(VlcMedia media, CancellationToken cancellationToken)
+    {
+        var playing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var paused = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var opened = false;
+
+        MediaPlayer.Playing += OnPlaying;
+        MediaPlayer.Paused += OnPaused;
+        MediaPlayer.EncounteredError += OnOpenFailed;
+        MediaPlayer.Stopped += OnOpenFailed;
+        MediaPlayer.EndReached += OnOpenFailed;
+        try
+        {
+            if (!MediaPlayer.Play(media) || !await playing.Task.WaitAsync(cancellationToken).ConfigureAwait(false))
+                throw new IOException("LibVLC could not start playback of the media source.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            MediaPlayer.SetPause(true);
+            if (!await paused.Task.WaitAsync(cancellationToken).ConfigureAwait(false))
+                throw new IOException("LibVLC stopped before the media source was ready.");
+
+            if (MediaPlayer.IsSeekable)
+                MediaPlayer.SeekTo(TimeSpan.Zero);
+
+            var snapshot = new OpenedPlayback(Math.Max(MediaPlayer.Time, 0), Math.Max(MediaPlayer.Length, 0), MediaPlayer.IsSeekable);
+            cancellationToken.ThrowIfCancellationRequested();
+            opened = true;
+            return snapshot;
+        }
+        finally
+        {
+            MediaPlayer.Playing -= OnPlaying;
+            MediaPlayer.Paused -= OnPaused;
+            MediaPlayer.EncounteredError -= OnOpenFailed;
+            MediaPlayer.Stopped -= OnOpenFailed;
+            MediaPlayer.EndReached -= OnOpenFailed;
+            if (!opened)
+                CloseMedia();
+        }
+
+        void OnPlaying(object? sender, EventArgs args) => playing.TrySetResult(true);
+        void OnPaused(object? sender, EventArgs args) => paused.TrySetResult(true);
+
+        void OnOpenFailed(object? sender, EventArgs args)
+        {
+            playing.TrySetResult(false);
+            paused.TrySetResult(false);
+        }
+    }
+
+    private Action SubscribeToPlayback(long version)
+    {
+        var seekable = false;
+        MediaPlayer.Playing += OnPlaying;
+        MediaPlayer.Paused += OnPaused;
+        MediaPlayer.Stopped += OnStopped;
+        MediaPlayer.EndReached += OnEnded;
+        MediaPlayer.EncounteredError += OnError;
+        MediaPlayer.TimeChanged += OnTimeChanged;
+        MediaPlayer.LengthChanged += OnLengthChanged;
+        MediaPlayer.SeekableChanged += OnSeekableChanged;
+
+        return () =>
+        {
+            MediaPlayer.Playing -= OnPlaying;
+            MediaPlayer.Paused -= OnPaused;
+            MediaPlayer.Stopped -= OnStopped;
+            MediaPlayer.EndReached -= OnEnded;
+            MediaPlayer.EncounteredError -= OnError;
+            MediaPlayer.TimeChanged -= OnTimeChanged;
+            MediaPlayer.LengthChanged -= OnLengthChanged;
+            MediaPlayer.SeekableChanged -= OnSeekableChanged;
         };
-    }
 
-    // TODO duration not working for remote files, however it's possible with FFprobe
-    // ffprobe -v error -select_streams v:0 -show_entries stream=duration -of default=noprint_wrappers=1:nokey=1 input.mp4
-    protected override long GetCurrentMediaDuration() => MediaPlayer.Media?.Duration ?? 0;
-
-    protected override long CurrentTimeImpl
-    {
-        get
+        void OnPlaying(object? sender, EventArgs args)
         {
-            if (MediaPlayer.Media == null)
-                return 0;
-            if (MediaPlayer.Media.State == VLCState.Ended)
-                return GetCurrentMediaDuration();
-            return (long)(CurrentMediaDuration * Math.Max(MediaPlayer.Position, 0));
+            if (State == PlaybackState.Ended)
+                UpdatePlayback(version, PlaybackState.Playing, time: 0, canSeek: Volatile.Read(ref seekable));
+            else
+                UpdatePlayback(version, PlaybackState.Playing);
         }
-        set => MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(value)); // TODO test if no media loaded
-    }
-
-    protected override bool OnLoad(string file)
-    {
-        // NOTE: no need to call Dispose, MediaPlayer.Media setter
-        // already disposes previous media, if any
-
-        var media = new VlcMedia(libVlc, new Uri(file));
-        media.Parse().Wait();
-        logger?.LogDebug($"File successfully parsed.");
-
-        var tcs = new TaskCompletionSource<bool>();
-        MediaPlayer.Media = media;
-        MediaPlayer.Media!.StateChanged += Media_StateChanged;
-        MediaPlayer.Media!.StateChanged += OnOpeningFinished;
-
-        // now we must force VLC to try start playing the file,
-        // otherwise we can't show the first frame, only black screen
-        MediaPlayer.Play();
-        tcs.Task.Wait();
-        logger?.LogDebug("Media finished loading and ready for playback.");
-        MediaPlayer.Media!.StateChanged -= OnOpeningFinished;
-        bool success = tcs.Task.Result;
-
-        // TODO this weird hack allows us to seek to custom position right after load
-        // without it, the following would not work:
-        // player.Load(myFile)
-        // player.CurrentPosition = 1000;
-        Task.Delay(1).Wait();
-
-        if (success)
+        void OnPaused(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Paused);
+        void OnStopped(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Stopped, canSeek: false);
+        void OnEnded(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Ended);
+        void OnError(object? sender, EventArgs args) => UpdatePlayback(version, PlaybackState.Failed);
+        void OnTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs args) => UpdatePlayback(version, time: args.Time);
+        void OnLengthChanged(object? sender, MediaPlayerLengthChangedEventArgs args) => UpdatePlayback(version, duration: args.Length);
+        void OnSeekableChanged(object? sender, MediaPlayerSeekableChangedEventArgs args)
         {
-            // media's fully open and started playing;
-            // let's pause and stay on the first frame
-            MediaPlayer.SetPause(true); // note that Pause() does not work
-            MediaPlayer.SeekTo(TimeSpan.Zero);
-        }
-
-        return success;
-
-        void OnOpeningFinished(object? _, MediaStateChangedEventArgs args)
-        {
-            // TODO handle load error
-            if (args.State == VLCState.Playing)
-                tcs.TrySetResult(true);
-            else if (args.State == VLCState.Error)
-                tcs.TrySetResult(false);
+            var supported = args.Seekable != 0;
+            Volatile.Write(ref seekable, supported);
+            UpdatePlayback(version, canSeek: supported);
         }
     }
 
     protected override void OnPlay()
     {
+        // LibVLC retains the ended input until it is stopped. The assigned media remains loaded.
+        if (State == PlaybackState.Ended)
+            MediaPlayer.Stop();
+
         MediaPlayer.Play();
     }
 
@@ -117,43 +173,34 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         MediaPlayer.SetPause(true);
     }
 
-    /// <inheritdoc />
-    public override void SetCrop(Point origin, Size size)
+    protected override void OnSeek(long version, long time)
     {
-        if (!VideoTrack.HasValue)
+        MediaPlayer.SeekTo(TimeSpan.FromMilliseconds(time));
+        // LibVLC can update its clock without sending a time event while paused.
+        if (MediaPlayer.State == VLCState.Paused)
+            UpdatePlayback(version, time: MediaPlayer.Time);
+    }
+
+    /// <inheritdoc />
+    public override void SetCrop(Point origin, Size size) => WithLoadedPlayer(() =>
+    {
+        if (VideoTrack is not { } track)
             return;
 
-        if (origin.X + size.Width > VideoTrack.Value.Width
-            || origin.Y + size.Height > VideoTrack.Value.Height)
+        if (origin.X < 0 || origin.Y < 0 || size.Width <= 0 || size.Height <= 0
+            || (long)origin.X + size.Width > track.Width
+            || (long)origin.Y + size.Height > track.Height)
         {
             logger?.LogDebug("Tried cropping beyond edges; aborting");
             return;
         }
 
-        cropTopLeft = origin;
-        cropBottomRight = new Point(size.Width + origin.X, size.Height + origin.Y);
-        MediaPlayer.CropGeometry = $"{cropBottomRight.X}x{cropBottomRight.Y}+{cropTopLeft.X}+{cropTopLeft.Y}";
-    }
-
-    private void Media_StateChanged(object? sender, MediaStateChangedEventArgs e)
-    {
-        logger?.LogTrace($"Media state changed: {e.State}.");
-    }
-
-    private void MediaPlayer_EndReached(object? sender, EventArgs e)
-    {
-        logger?.LogInformation("EndReached in MediaPlayer.");
-
-        ThreadPool.QueueUserWorkItem(_ =>
-        {
-            OnMediaEndReached();
-            OnLoad(MediaPlayer.Media!.Mrl);
-        });
-    }
+        MediaPlayer.CropGeometry = $"{size.Width}x{size.Height}+{origin.X}+{origin.Y}";
+    });
 
     private void LibVlc_Log(object? sender, LogEventArgs args)
     {
-        if (args.Level >= VlcLogVerbosity)
+        if (!IsDisposed && args.Level >= VlcLogLevel.Error)
         {
             vlcLogger?.Log(MapLogLevel(args.Level), args.Message);
         }
@@ -170,20 +217,25 @@ public class VlcPlayerWrapper : NotifyPlayerBase
         }
     }
 
-#if DEBUG
-    private const VlcLogLevel VlcLogVerbosity = VlcLogLevel.Error;
-#else
-    private const VlcLogLevel VlcLogVerbosity = VlcLogLevel.Error;
-#endif
+    protected override void CloseMedia()
+    {
+        detachPlaybackEvents?.Invoke();
+        detachPlaybackEvents = null;
+        MediaPlayer.Stop();
+        MediaPlayer.Media = null;
+    }
 
     /// <inheritdoc />
-    public override void Dispose()
+    protected override void DisposePlayer()
     {
-        // Enqueue Dispose on the ThreadPool to be safe;
-        // otherwise, the application might hang if we end up
-        // disposing from the wrong call stack, such as Media_EndReached
-
-        MediaPlayer.Media?.Dispose();
-        MediaPlayer.Dispose();
+        libVlc.Log -= LibVlc_Log;
+        try
+        {
+            CloseMedia();
+        }
+        finally
+        {
+            MediaPlayer.Dispose();
+        }
     }
 }
