@@ -87,6 +87,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         long version;
         lock (requestLock)
         {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
             openToken.ThrowIfCancellationRequested();
             version = Interlocked.Increment(ref requestVersion);
             var previous = activeOpen;
@@ -144,6 +145,9 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             lock (requestLock)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (IsDisposed)
+                    throw new OperationCanceledException("The player was disposed before the media opened.", cancellationToken);
+
                 Volatile.Write(ref sourceVersion, version);
                 SetPlayback(new(PlaybackState.Opening), version, refreshSource: true);
             }
@@ -151,7 +155,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             var opened = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
             lock (requestLock)
             {
-                if (!cancellationToken.IsCancellationRequested)
+                if (!cancellationToken.IsCancellationRequested && IsCurrentSource(version))
                 {
                     openGate.Release();
                     committed = true;
@@ -163,6 +167,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
             {
                 CloseMedia();
                 cancellationToken.ThrowIfCancellationRequested();
+                throw new OperationCanceledException("The player was disposed before the media opened.", cancellationToken);
             }
         }
         finally
