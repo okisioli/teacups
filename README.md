@@ -8,11 +8,41 @@ Even though an agent could roll any of these in seconds, I don't want to keep pr
 
 ## Packages
 
-See the [package list in the wiki](https://github.com/okisioli/teacups/wiki/Home#packages).
+The [full package list](https://github.com/okisioli/teacups/wiki/Home#packages) is available in the wiki. Following are a few honourable mentions.
 
-## Templates
+### Highlights
 
-Install the template package and create a .NET library project.
+#### 📽️ Low-effort video playback
+
+A thin wrapper over [LibVLCSharp](github.com/videolan/libvlcsharp), ironing out its quirks and simplifying developer-facing APIs, plus a growing collection of naerow-focused **media download and simple processing** utilities.
+
+```csharp
+await using IVideoPlayer player = new VlcPlayerWrapper();
+await player.LoadAsync("video.mp4");
+player.Play();
+```
+
+#### 🤖 Convenient startup prompt loading
+
+A nice way to load AI prompts kind of like we load resources, wire them up during our DI bootstrap, and reference them at runtime.
+
+```csharp
+builder.Services.AddPrompts(prompts => prompts
+    .WithPrompt("Prompts/translation.md")
+    .WithPrompt("Prompts/editorial-review.md", key: "review"),
+    assembly: typeof(Program).Assembly);
+```
+
+#### 🔗 Auth and connection
+
+Simple APIs for signing in, and/or connecting with, services like
+- Supabase
+- GitHub
+- Spotify
+
+### Templates
+
+A template package meant to host useful minimal templates for .NET projects.
 
 ```sh
 dotnet new install Okisioli.Teacups.Templates
