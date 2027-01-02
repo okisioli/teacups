@@ -24,7 +24,7 @@ player.Play();
 
 #### 🤖 Convenient startup prompt loading
 
-A nice way to load AI prompts kind of like we load resources, wire them up during our DI bootstrap, and reference them at runtime.
+A nice way to [load AI prompts](https://github.com/okisioli/teacups/wiki/Prompts) kind of like we load resources, wire them up during our DI bootstrap, and reference them at runtime.
 
 ```csharp
 builder.Services.AddPrompts(prompts => prompts
@@ -36,7 +36,7 @@ builder.Services.AddPrompts(prompts => prompts
 #### 🔗 Auth and connection
 
 Simple APIs for signing in, and/or connecting with, services like:
-- Supabase
+- [Supabase](https://supabase.com/)
 - GitHub
 - Spotify
 
