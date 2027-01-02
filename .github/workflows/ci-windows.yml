@@ -18,5 +18,5 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - run: dotnet restore src/Okisioli.Teacups.Store.Maui/Okisioli.Teacups.Store.Maui.csproj -p:TeacupsStoreTargetFramework=net10.0-windows10.0.19041.0 -p:RestoreLockedMode=true
+      - run: dotnet restore src/Okisioli.Teacups.Store.Maui/Okisioli.Teacups.Store.Maui.csproj -p:TeacupsStoreTargetFramework=net10.0-windows10.0.19041.0
       - run: dotnet build src/Okisioli.Teacups.Store.Maui/Okisioli.Teacups.Store.Maui.csproj --no-restore -c Release -m:1 -p:TeacupsStoreTargetFramework=net10.0-windows10.0.19041.0

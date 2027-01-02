@@ -31,7 +31,7 @@ jobs:
         run: dotnet workload install android ios maccatalyst --skip-manifest-update
 
       - name: Restore
-        run: dotnet restore Okisioli.Teacups.slnx -p:RestoreLockedMode=true
+        run: dotnet restore Okisioli.Teacups.slnx
 
       - name: Build
         run: dotnet build Okisioli.Teacups.slnx --configuration Release --no-restore -m:1
