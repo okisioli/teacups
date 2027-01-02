@@ -7,9 +7,9 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <PackageReleaseNotes>
-      - Ignore the repository-root worktrees directory in new Basic Library projects.
+      - Add the logging item template with desktop, mobile, and server profiles.
     </PackageReleaseNotes>
   </PropertyGroup>
 
@@ -28,5 +28,6 @@
 
   <ItemGroup>
     <Content Include="BasicLibrary\**\*" Exclude="BasicLibrary\**\bin\**;BasicLibrary\**\obj\**;BasicLibrary\**\build\**" />
+    <Content Include="Logging\**\*" Exclude="Logging\**\bin\**;Logging\**\obj\**;Logging\**\build\**" />
   </ItemGroup>
 </Project>

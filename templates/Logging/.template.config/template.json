@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Okisioli",
+  "classifications": [
+    "Logging",
+    "Configuration"
+  ],
+  "name": "Teacups NLog Configuration",
+  "identity": "Okisioli.Teacups.Templates.Logging",
+  "shortName": "teacups-logging",
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "preferNameDirectory": false,
+  "description": "Opinionated NLog configuration for an existing .NET 10 application project (no Sentry).",
+  "symbols": {
+    "platform": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "Local logging output",
+      "defaultValue": "desktop",
+      "choices": [
+        {
+          "choice": "desktop",
+          "description": "debug.log beside the executable"
+        },
+        {
+          "choice": "mobile",
+          "description": "Android Logcat / Apple Unified Logging"
+        },
+        {
+          "choice": "server",
+          "description": "stdout and rotating files in logs/"
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "condition": "(platform == \"desktop\")",
+      "source": "./desktop/",
+      "target": "./",
+      "copyOnly": [
+        "**/*.config"
+      ]
+    },
+    {
+      "condition": "(platform == \"mobile\")",
+      "source": "./mobile/",
+      "target": "./",
+      "copyOnly": [
+        "**/*.config"
+      ]
+    },
+    {
+      "condition": "(platform == \"server\")",
+      "source": "./server/",
+      "target": "./",
+      "copyOnly": [
+        "**/*.config"
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    {
+      "path": "nlog.Debug.config"
+    },
+    {
+      "path": "nlog.Release.config"
+    }
+  ],
+  "postActions": [
+    {
+      "description": "Add Microsoft.Extensions.Logging",
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "continueOnError": false,
+      "args": {
+        "referenceType": "package",
+        "reference": "Microsoft.Extensions.Logging",
+        "version": "10.0.11",
+        "projectFileExtensions": ".csproj"
+      },
+      "manualInstructions": [
+        {
+          "text": "dotnet add package Microsoft.Extensions.Logging --version 10.0.11"
+        }
+      ]
+    },
+    {
+      "description": "Add NLog.Extensions.Logging",
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "continueOnError": false,
+      "args": {
+        "referenceType": "package",
+        "reference": "NLog.Extensions.Logging",
+        "version": "6.3.0",
+        "projectFileExtensions": ".csproj"
+      },
+      "manualInstructions": [
+        {
+          "text": "dotnet add package NLog.Extensions.Logging --version 6.3.0"
+        }
+      ]
+    },
+    {
+      "description": "Add NLog.Targets.MauiLog",
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "continueOnError": false,
+      "condition": "(platform == \"mobile\")",
+      "args": {
+        "referenceType": "package",
+        "reference": "NLog.Targets.MauiLog",
+        "version": "10.2.1",
+        "projectFileExtensions": ".csproj"
+      },
+      "manualInstructions": [
+        {
+          "text": "dotnet add package NLog.Targets.MauiLog --version 10.2.1"
+        }
+      ]
+    },
+    {
+      "description": "Complete the logging setup",
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "continueOnError": true,
+      "manualInstructions": [
+        {
+          "text": "Embed the config selected by $(Configuration) in your startup project, load it from the startup assembly, and register NLog with Microsoft.Extensions.Logging. See https://github.com/okisioli/teacups/wiki/Templates for the copy-paste snippets."
+        },
+        {
+          "condition": "(platform == \"mobile\")",
+          "text": "Embed the config selected by $(Configuration); call RegisterMauiLog() before loading it from the platform startup assembly, then register NLog with Microsoft.Extensions.Logging. See https://github.com/okisioli/teacups/wiki/Templates."
+        }
+      ]
+    }
+  ]
+}
