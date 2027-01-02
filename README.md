@@ -4,17 +4,17 @@ A collection of small **.NET libraries for various functionality I kept re-writi
 
 Even though an agent could roll any of these in seconds, I don't want to keep prompting for the same things (DRY 2.0), and prefer to grow and maintain my own, version-controlled, evolving set of narrow-focused helpers and tools.
 
-👉 A sibling repository, focused on helpers and controls for UI frameworks, can be found at [Teacups UI](https://github.com/okisioli/teacups-ui).
+👉 A sibling repository, focused on **helpers and controls for UI frameworks**, can be found at [Teacups UI](https://github.com/okisioli/teacups-ui).
 
 ## Packages
 
-The [full package list](https://github.com/okisioli/teacups/wiki/Home#packages) is available in the wiki. Following are a few honourable mentions.
+👉 [Check out the Wiki](https://github.com/okisioli/teacups/wiki/Home#packages) for relevant **getting started guides** plus an up-to-date list of all packages.
 
 ### Highlights
 
 #### 📽️ Low-effort video playback
 
-A thin wrapper over [LibVLCSharp](github.com/videolan/libvlcsharp), ironing out its quirks and simplifying developer-facing APIs, plus a growing collection of naerow-focused **media download and simple processing** utilities.
+A thin wrapper over [LibVLCSharp](github.com/videolan/libvlcsharp), ironing out its quirks and simplifying developer-facing **playback APIs**, plus a growing collection of naerow-focused **media download and simple processing** utilities. Read more at [the Wiki](https://github.com/okisioli/teacups/wiki/Media).
 
 ```csharp
 await using IVideoPlayer player = new VlcPlayerWrapper();
@@ -35,11 +35,13 @@ builder.Services.AddPrompts(prompts => prompts
 
 #### 🔗 Auth and connection
 
-Simple APIs for signing in, and/or connecting with, services like
+Simple APIs for signing in, and/or connecting with, services like:
 - Supabase
 - GitHub
 - Spotify
 
-### Templates
+#### ⚒️ Templates
 
-The [Templates wiki page](https://github.com/okisioli/teacups/wiki/Templates) covers the minimal .NET library and NLog configuration templates.
+Tiny [templates](https://github.com/okisioli/teacups/wiki/Templates) for `dotnet new`, currently containing:
+- A minimal template for a general-purpose .NET library
+- A few templates that **effortlessly add logging** for apps targeting **different platforms**, by including required dependencies and an opinionated, yet configurable NLog config file
