@@ -42,9 +42,4 @@ Simple APIs for signing in, and/or connecting with, services like
 
 ### Templates
 
-A template package meant to host useful minimal templates for .NET projects.
-
-```sh
-dotnet new install Okisioli.Teacups.Templates
-dotnet new teacups-lib -n MyLibrary
-```
+The [Templates wiki page](https://github.com/okisioli/teacups/wiki/Templates) covers the minimal .NET library and NLog configuration templates.
