@@ -20,21 +20,21 @@ public interface IVideoPlayer : IDisposable, IAsyncDisposable
     bool CanSeek { get; }
 
     /// <summary>Loads a local path or media URL and prepares it for playback.</summary>
-    /// <param name="file">The local path or media URL to open.</param>
+    /// <param name="source">The local path or media URL to open.</param>
     /// <exception cref="ArgumentException">The source is blank.</exception>
     /// <exception cref="IOException">The playback engine could not open the source.</exception>
     /// <exception cref="TimeoutException">The open exceeded the playback engine's deadline.</exception>
-    void Load(string file);
+    void Load(string source);
 
     /// <summary>Asynchronously loads a local path or media URL and prepares it for playback.</summary>
-    /// <param name="file">The local path or media URL to open.</param>
+    /// <param name="source">The local path or media URL to open.</param>
     /// <param name="cancellationToken">Cancels the open operation.</param>
     /// <exception cref="ArgumentException">The source is blank.</exception>
     /// <exception cref="IOException">The playback engine could not open the source.</exception>
     /// <exception cref="TimeoutException">The open exceeded the playback engine's deadline.</exception>
     /// <exception cref="OperationCanceledException">The open was canceled or superseded by a newer open.</exception>
     /// <remarks>A newer open cancels an earlier pending open. A failed open leaves the player unloaded once it has started.</remarks>
-    Task LoadAsync(string file, CancellationToken cancellationToken = default);
+    Task LoadAsync(string source, CancellationToken cancellationToken = default);
 
     /// <summary>Starts or resumes playback of the loaded source.</summary>
     void Play();

@@ -44,7 +44,7 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             libVlc.Log += LibVlc_Log;
     }
 
-    protected override async Task<OpenedPlayback> OnLoadAsync(string file, long version, CancellationToken cancellationToken)
+    protected override async Task<OpenedPlayback> OnLoadAsync(string source, long version, CancellationToken cancellationToken)
     {
         try
         {
@@ -52,9 +52,9 @@ public class VlcPlayerWrapper : NotifyPlayerBase
             cancellationToken.ThrowIfCancellationRequested();
 
             // LibVLC has separate constructors for paths and locations. Neither requires a preflight.
-            using var media = !Path.IsPathRooted(file) && Uri.TryCreate(file, UriKind.Absolute, out var location)
+            using var media = !Path.IsPathRooted(source) && Uri.TryCreate(source, UriKind.Absolute, out var location)
                 ? new VlcMedia(libVlc, location)
-                : new VlcMedia(libVlc, file, FromType.FromPath);
+                : new VlcMedia(libVlc, source, FromType.FromPath);
             detachPlaybackEvents = SubscribeToPlayback(version);
             return await OpenPausedAsync(media, cancellationToken).ConfigureAwait(false);
         }

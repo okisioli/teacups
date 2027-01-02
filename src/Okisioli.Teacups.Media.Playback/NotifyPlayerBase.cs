@@ -70,13 +70,13 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     }
 
     /// <inheritdoc />
-    public void Load(string file) => LoadAsync(file).GetAwaiter().GetResult();
+    public void Load(string source) => LoadAsync(source).GetAwaiter().GetResult();
 
     /// <inheritdoc />
     /// <remarks>The open has a 15-second deadline. Notifications can be raised on a background thread.</remarks>
-    public async Task LoadAsync(string file, CancellationToken cancellationToken = default)
+    public async Task LoadAsync(string source, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -100,7 +100,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
         {
             await openGate.WaitAsync(openToken).ConfigureAwait(false);
             // Keep the gate until native cleanup finishes, even if the caller has already timed out.
-            operation = Task.Run(() => OpenAndReleaseAsync(file, version, openToken));
+            operation = Task.Run(() => OpenAndReleaseAsync(source, version, openToken));
             await operation.WaitAsync(openToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (openToken.IsCancellationRequested)
@@ -136,7 +136,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
 
     protected bool IsDisposed => Volatile.Read(ref disposed) != 0;
 
-    private async Task OpenAndReleaseAsync(string file, long version, CancellationToken cancellationToken)
+    private async Task OpenAndReleaseAsync(string source, long version, CancellationToken cancellationToken)
     {
         var committed = false;
         try
@@ -152,7 +152,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
                 SetPlayback(new(PlaybackState.Opening), version, refreshSource: true);
             }
 
-            var opened = await OnLoadAsync(file, version, cancellationToken).ConfigureAwait(false);
+            var opened = await OnLoadAsync(source, version, cancellationToken).ConfigureAwait(false);
             lock (requestLock)
             {
                 if (!cancellationToken.IsCancellationRequested && IsCurrentSource(version))
@@ -234,7 +234,7 @@ public abstract class NotifyPlayerBase : INotifyPlayer
     /// <inheritdoc />
     public abstract void SetCrop(Point origin, Size size);
 
-    protected abstract Task<OpenedPlayback> OnLoadAsync(string file, long version, CancellationToken cancellationToken);
+    protected abstract Task<OpenedPlayback> OnLoadAsync(string source, long version, CancellationToken cancellationToken);
     protected abstract void OnPlay();
     protected abstract void OnPause();
     protected abstract void OnSeek(long version, long time);
